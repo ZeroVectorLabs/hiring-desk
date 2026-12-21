@@ -19,6 +19,8 @@ export function publicSettings() {
     consent_version: getSetting('consent_version'),
     consent_text: getSetting('consent_text').replaceAll('{company}', company).replaceAll('{months}', months),
     consent_text_raw: getSetting('consent_text'),
+    registration_open: getSetting('registration_open') === 'true',
+    allowed_domains: getSetting('allowed_domains'),
   };
 }
 

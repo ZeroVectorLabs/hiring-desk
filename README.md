@@ -15,6 +15,14 @@ npm start
 
 Open **http://localhost:3000**. The first time, it asks you to create the admin account.
 
+### Accounts for colleagues
+
+- **Sign-up page**: colleagues open `http://localhost:3000/#/register` (or "Create an account" on the sign-in page) and request access.
+- The request waits: they **cannot sign in or see anything** until an admin approves it in **Settings → Access requests** and picks their role
+  (Hiring manager = only their own jobs, Recruiter = all jobs, Admin = everything). Declined requests are deleted.
+- In Settings you can turn sign-up off, or allow only your company email domain (e.g. `siamsupply.co.th`).
+- Admins can still add users directly with **Add user**.
+
 ### Try it with demo data first (optional)
 
 ```bash

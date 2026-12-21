@@ -6,7 +6,7 @@ import { renderJobs } from './views/jobs.js';
 import { renderReports } from './views/reports.js';
 import { renderTemplates } from './views/templates.js';
 import { renderSettings, renderAudit } from './views/settings.js';
-import { renderLogin, renderSetup } from './views/auth.js';
+import { renderLogin, renderSetup, renderRegister } from './views/auth.js';
 
 const theme = (() => { try { return localStorage.getItem('theme'); } catch { return null; } })();
 if (theme) document.documentElement.dataset.theme = theme;
@@ -30,7 +30,7 @@ function shell(active, content) {
   const u = state.session.user;
   const items = NAV.filter((n) => !n.roles || n.roles.includes(u.role));
   const link = (n) => h('a', { href: '#/' + n.path, 'aria-current': n.path === active ? 'page' : false },
-    icon(n.icon), n.label, n.path === 'today' ? h('span', { class: 'count', 'data-badge': '', hidden: !badge }, badge) : null);
+    icon(n.icon), n.label, n.path === 'today' ? h('span', { class: 'count', 'data-badge': '', hidden: !badge }, badge) : n.path === 'settings' && state.session.pendingUsers ? h('span', { class: 'count', title: 'Access requests' }, state.session.pendingUsers) : null);
   const toggleTheme = () => {
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
     const cur = document.documentElement.dataset.theme || (dark ? 'dark' : 'light');
@@ -70,8 +70,8 @@ async function route() {
   const root = document.getElementById('app');
 
   if (s.needsSetup) { root.replaceChildren(renderSetup(route)); return; }
-  if (!s.user) { root.replaceChildren(renderLogin(route)); return; }
-  if (path === 'login' || path === 'setup' || !path) { location.hash = '#/today'; return; }
+  if (!s.user) { root.replaceChildren(path === 'register' ? renderRegister() : renderLogin(route)); document.title = path === 'register' ? 'Create an account · Hiring Desk' : 'Sign in · Hiring Desk'; return; }
+  if (path === 'login' || path === 'setup' || path === 'register' || !path) { location.hash = '#/today'; return; }
 
   const item = NAV.find((n) => n.path === path && (!n.roles || n.roles.includes(s.user.role))) || NAV[0];
   const content = h('div', { class: 'view' });

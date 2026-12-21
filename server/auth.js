@@ -71,7 +71,7 @@ export function login(email, password) {
   const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
   const fail = { ok: false, error: 'Email or password is incorrect.' };
   if (!u) { verifyPassword(password, 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAA'); return fail; }
-  if (!u.active) return fail;
+  if (!u.active && !u.pending) return fail;
   if (u.locked_until && new Date(u.locked_until) > new Date())
     return { ok: false, error: 'Account temporarily locked after too many attempts. Try again in 15 minutes.' };
   if (!verifyPassword(String(password || ''), u.password_hash)) {
@@ -80,6 +80,8 @@ export function login(email, password) {
     db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(lock ? 0 : n, lock, u.id);
     return { ...fail, userId: u.id };
   }
+  if (u.pending) return { ok: false, error: 'Your account is waiting for an administrator to approve it. You will be able to sign in once approved.' };
+  if (!u.active) return fail;
   db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?').run(new Date().toISOString(), u.id);
   return { ok: true, user: u };
 }

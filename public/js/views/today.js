@@ -62,6 +62,8 @@ export async function renderToday(root) {
         h('a', { class: 'btn', href: '#/reports' }, icon('chart'), 'Reports'),
         h('a', { class: 'btn primary', href: '#/jobs?new=1' }, icon('plus'), 'New job')) : null),
 
+    s.pendingUsers ? h('a', { class: 'callout info', href: '#/settings', style: { marginBottom: '16px', color: 'var(--text)', textDecoration: 'none' } }, icon('users'),
+      h('div', {}, h('b', {}, `${s.pendingUsers} account request${s.pendingUsers === 1 ? '' : 's'} waiting for approval. `), 'Review in Settings →')) : null,
     h('div', { class: 'bento' },
       stat('red', 'alert', 'Overdue', t.overdue.length, 'Follow-up date has passed'),
       stat('amber', 'clock', 'Reply today', t.dueToday.length, 'Follow-ups due ' + fmtShort(t.date)),

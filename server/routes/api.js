@@ -27,6 +27,8 @@ api.get('/session', (req, res) => {
     stages: STAGES, exitStages: EXIT_STAGES, sources: SOURCES,
     publicUrl: config.publicUrl,
     reminders: { email: !!config.smtp.host, teams: !!config.teamsWebhook, clamav: !!config.clamscanPath },
+    registrationOpen: repo.getSetting('registration_open') === 'true',
+    pendingUsers: req.user?.role === 'admin' ? db.prepare('SELECT COUNT(*) AS n FROM users WHERE pending = 1').get().n : 0,
   });
 });
 
@@ -56,6 +58,35 @@ api.post('/login', (req, res, next) => {
   createSession(res, r.user);
   req.user = r.user; audit(req, 'auth.login', 'user', r.user.id);
   res.json({ ok: true });
+});
+
+// Self-registration. The account is created disabled and "pending"; an admin must approve it and
+// choose its role. Same answer whether or not the email exists, so it can't be used to find accounts.
+const regHits = new Map();
+api.post('/register', (req, res, next) => {
+  try {
+    const now = Date.now();
+    const l = (regHits.get(req.ip) || []).filter((t) => now - t < 3600000);
+    if (l.length >= 5) throw new HttpError(429, 'Too many requests. Please try again later.');
+    l.push(now); regHits.set(req.ip, l);
+    if (repo.getSetting('registration_open') !== 'true') throw new HttpError(403, 'Registration is closed. Ask your HR administrator for access.');
+    const b = req.body || {};
+    if (b.website) return res.json({ ok: true }); // honeypot
+    const name = str(b.name, 80), email = str(b.email, 160).toLowerCase();
+    if (name.length < 2) throw new HttpError(400, 'Please enter your name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new HttpError(400, 'Please enter a valid work email.');
+    const domains = repo.getSetting('allowed_domains').split(',').map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
+    if (domains.length && !domains.includes(email.split('@')[1])) throw new HttpError(400, `Please use your company email (${domains.map((d) => '@' + d).join(', ')}).`);
+    const p = passwordProblem(b.password); if (p) throw new HttpError(400, p);
+    if (!db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
+      const r = db.prepare("INSERT INTO users (email, name, role, password_hash, active, pending, requested_note) VALUES (?,?,'manager',?,0,1,?)")
+        .run(email, name, hashPassword(b.password), str(b.note, 200) || null);
+      audit({ ip: req.ip }, 'user.registration_requested', 'user', Number(r.lastInsertRowid), { email });
+    } else {
+      audit({ ip: req.ip }, 'user.registration_duplicate', 'user', null, { email });
+    }
+    res.json({ ok: true });
+  } catch (e) { next(e); }
 });
 
 api.post('/logout', (req, res) => { if (req.user) audit(req, 'auth.logout', 'user', req.user.id); destroySession(req, res); res.json({ ok: true }); });
@@ -192,7 +223,7 @@ api.put('/templates/:key', staff, (req, res) => {
 api.get('/users/managers', staff, (req, res) =>
   res.json(db.prepare("SELECT id, name, role FROM users WHERE active = 1 ORDER BY name").all()));
 api.get('/users', admin, (req, res) =>
-  res.json(db.prepare('SELECT id, email, name, role, active, last_login_at, created_at FROM users ORDER BY name').all()));
+  res.json(db.prepare('SELECT id, email, name, role, active, pending, requested_note, last_login_at, created_at FROM users ORDER BY pending DESC, name').all()));
 api.post('/users', admin, (req, res) => {
   const b = req.body || {};
   if (!['admin', 'recruiter', 'manager'].includes(b.role)) throw new HttpError(400, 'Choose a role');
@@ -204,6 +235,23 @@ api.post('/users', admin, (req, res) => {
   } catch { throw new HttpError(409, 'A user with this email already exists'); }
   res.json({ ok: true });
 });
+api.post('/users/:id/approve', admin, (req, res) => {
+  const id = Number(req.params.id);
+  const role = ['admin', 'recruiter', 'manager'].includes(req.body?.role) ? req.body.role : 'manager';
+  const r = db.prepare('UPDATE users SET pending = 0, active = 1, role = ? WHERE id = ? AND pending = 1').run(role, id);
+  if (!r.changes) throw new HttpError(404, 'No pending request found');
+  audit(req, 'user.approved', 'user', id, { role });
+  res.json({ ok: true });
+});
+api.post('/users/:id/decline', admin, (req, res) => {
+  const id = Number(req.params.id);
+  const u = db.prepare('SELECT email FROM users WHERE id = ? AND pending = 1').get(id);
+  if (!u) throw new HttpError(404, 'No pending request found');
+  db.prepare('DELETE FROM users WHERE id = ?').run(id); // data minimisation: nothing kept for declined requests
+  audit(req, 'user.declined', 'user', id);
+  res.json({ ok: true });
+});
+
 api.patch('/users/:id', admin, (req, res) => {
   const id = Number(req.params.id); const b = req.body || {};
   if (id === req.user.id && (b.active === false || (b.role && b.role !== 'admin'))) throw new HttpError(400, 'You cannot remove your own admin access.');
@@ -220,6 +268,8 @@ api.put('/settings', admin, (req, res) => {
   const b = req.body || {};
   if ('company_name' in b) repo.setSetting('company_name', str(b.company_name, 80));
   if ('retention_months' in b) repo.setSetting('retention_months', intOrNull(b.retention_months, 1, 60));
+  if ('registration_open' in b) repo.setSetting('registration_open', b.registration_open ? 'true' : 'false');
+  if ('allowed_domains' in b) repo.setSetting('allowed_domains', str(b.allowed_domains, 300).toLowerCase().replace(/[^a-z0-9.,\- ]/g, ''));
   if ('reminder_time' in b) { if (!/^\d{2}:\d{2}$/.test(b.reminder_time)) throw new HttpError(400, 'Invalid time'); repo.setSetting('reminder_time', b.reminder_time); }
   if ('consent_text' in b && str(b.consent_text, 3000) !== repo.getSetting('consent_text')) {
     repo.setSetting('consent_text', str(b.consent_text, 3000));

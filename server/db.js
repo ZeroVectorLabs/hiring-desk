@@ -104,7 +104,14 @@ CREATE TABLE IF NOT EXISTS templates (
 );
 `);
 
+// Migration: self-registration requests wait for admin approval.
+const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userCols.includes('pending')) db.exec('ALTER TABLE users ADD COLUMN pending INTEGER NOT NULL DEFAULT 0');
+if (!userCols.includes('requested_note')) db.exec('ALTER TABLE users ADD COLUMN requested_note TEXT');
+
 const defaults = {
+  registration_open: 'true',
+  allowed_domains: '',
   company_name: 'Our Company',
   retention_months: '12',
   reminder_time: '08:00',
