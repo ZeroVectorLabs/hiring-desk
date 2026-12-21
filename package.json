@@ -1,0 +1,21 @@
+{
+  "name": "hiring-desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first recruitment tracker (ATS) with privacy-by-design. Supabase-ready.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
+    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.10"
+  }
+}
