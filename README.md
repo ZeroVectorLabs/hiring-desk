@@ -1,7 +1,35 @@
 # Hiring Desk — recruitment tracker
 
-**Live demo:** https://zerovectorlabs.github.io/hiring-desk/ — fictional data that stays in your browser
-(admin `nida@example.com` / `demo-password-2026`).
+**Live app:** https://zerovectorlabs.github.io/hiring-desk/ (GitHub Pages + Supabase database).
+The first person to open it creates the admin account.
+
+## Two ways to run it
+
+| | Online (GitHub Pages + Supabase) | Local server |
+|---|---|---|
+| Where data lives | Supabase project `hiring-desk`, Singapore region | `data/` folder on one computer |
+| Candidates can apply from their phones | Yes | Only on the same computer/network |
+| Access rules | Row Level Security in the database (`supabase/schema.sql`) | Node server checks |
+| Daily email/Teams reminder | Not yet (the Today page is the reminder) | Yes |
+| Field-level encryption | Supabase encrypts disk + files at rest (AES-256) | AES-256-GCM per field + files |
+
+## GitHub Pages + Supabase setup (one time)
+
+1. **Database** — already created: run `supabase/schema.sql` in Supabase → SQL Editor if you ever start a new project.
+2. **Connection** — `web/public/config.json` holds the project URL and the *publishable* key. These are meant to be public;
+   the database rules decide what anyone can see. Never put the `service_role` key here.
+3. **Supabase → Authentication → URL Configuration**: set **Site URL** to `https://zerovectorlabs.github.io/hiring-desk/`
+   and add the same address under **Redirect URLs** (needed for email confirmation and password-reset links).
+4. **Supabase → Authentication → Emails → SMTP Settings**: add your Microsoft 365 / Outlook SMTP details. Supabase's built-in
+   email only sends a few messages per hour and only to your Supabase team members, so colleagues' confirmation emails need this.
+   (Alternative: turn off "Confirm email" under Authentication → Providers → Email — every account still needs your approval.)
+5. **GitHub → Settings → Pages**: Source *Deploy from a branch*, branch `gh-pages`, folder `/ (root)`. The workflow in
+   `.github/workflows/pages.yml` rebuilds and republishes the site on every push to `main`.
+6. Open the live link, create the admin account, then **Settings → Only allow these email domains** = your company domain.
+
+Note: free Supabase projects pause after a week with no activity; opening the dashboard resumes them. The Pro plan doesn't pause.
+
+A fictional, browser-only demo can still be built with `npx ng build --configuration pages-demo` (in `web/`).
 
 One place for every candidate: an application link candidates fill in themselves, a one-click
 pipeline, a daily "who needs a reply" list, and hiring reports that update themselves.
@@ -69,9 +97,8 @@ or moved to the Supabase phase. Until then you can test the form yourself at `/a
 
 - `npm run dev:web` — Angular dev server on :4200 (proxies `/api` to the Node server on :3000).
 - `npm run build` — production build into `web/dist`, served by the Node server.
-- `npm run build:pages` — the **GitHub Pages demo** into `web/dist-pages`: the same app, but a small demo
-  backend runs inside the browser with fictional data (nothing is sent anywhere; CV files are never read).
-  `.github/workflows/pages.yml` publishes it automatically to the `gh-pages` branch on every push.
+- `npm run build:pages` — the **GitHub Pages app** into `web/dist-pages`, connected to Supabase
+  (`src/app/core/supabase-backend.ts`). `.github/workflows/pages.yml` publishes it to the `gh-pages` branch on every push.
 
 ## Security & privacy
 

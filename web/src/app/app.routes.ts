@@ -7,6 +7,7 @@ const session: CanActivateFn = async (route) => {
   const api = inject(Api), router = inject(Router);
   const s = api.session() ?? (await api.loadSession());
   const role = s.user?.role;
+  if ((s as any).notConfigured) return router.parseUrl('/connect');
   if (s.needsSetup) return router.parseUrl('/setup');
   if (!s.user) return router.parseUrl('/login');
   const roles = route.data?.['roles'] as string[] | undefined;
@@ -15,6 +16,7 @@ const session: CanActivateFn = async (route) => {
 const guest: CanActivateFn = async () => {
   const api = inject(Api), router = inject(Router);
   const s = api.session() ?? (await api.loadSession());
+  if ((s as any).notConfigured) return router.parseUrl('/connect');
   return s.user ? router.parseUrl('/today') : true;
 };
 
@@ -23,6 +25,8 @@ export const routes: Routes = [
   { path: 'apply/:slug', loadComponent: () => import('./pages/apply').then((m) => m.ApplyPage) },
   { path: 'login', canActivate: [guest], loadComponent: () => import('./pages/auth').then((m) => m.LoginPage) },
   { path: 'register', canActivate: [guest], loadComponent: () => import('./pages/auth').then((m) => m.RegisterPage) },
+  { path: 'connect', loadComponent: () => import('./pages/auth').then((m) => m.ConnectPage) },
+  { path: 'reset', loadComponent: () => import('./pages/auth').then((m) => m.ResetPage) },
   { path: 'setup', loadComponent: () => import('./pages/auth').then((m) => m.SetupPage) },
   {
     path: '', component: Shell, canActivate: [session], canActivateChild: [session],

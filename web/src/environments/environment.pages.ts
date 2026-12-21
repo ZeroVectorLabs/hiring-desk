@@ -1,2 +1,2 @@
-// GitHub Pages mode: no server. A demo backend runs inside the browser with fictional data.
-export const environment = { demo: true };
+// GitHub Pages: the real app, with Supabase as the database (settings in public/config.json).
+export const environment = { demo: false, supabase: true };

@@ -48,13 +48,14 @@ import { fmtDateTime } from '../core/util';
         <span class="chip" [class.green]="r()?.teams">Teams {{ r()?.teams ? 'on' : 'not set up' }}</span>
         <span class="chip" [class.green]="r()?.clamav">Virus scan {{ r()?.clamav ? 'on' : 'not set up' }}</span>
       </div>
-      @if (!r()?.email && !r()?.teams) { <div class="callout info"><app-icon name="mail" /><div>Your IT contact adds the Outlook (SMTP) or Teams webhook details to the .env file once. Until then, the Today page is your reminder.</div></div> }
+      @if (online()) { <div class="callout info"><app-icon name="mail" /><div>Email/Teams reminders run in the server version. In this online version, the Today page (and its red badge) is your daily reminder.</div></div> }
+      @else if (!r()?.email && !r()?.teams) { <div class="callout info"><app-icon name="mail" /><div>Your IT contact adds the Outlook (SMTP) or Teams webhook details to the .env file once. Until then, the Today page is your reminder.</div></div> }
       <div class="field"><span>Preview of today’s message</span><pre class="input" style="height:auto;white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;padding:12px;max-height:220px;overflow:auto">{{ digest() }}</pre></div>
       <div><button class="btn sm" [disabled]="!r()?.email && !r()?.teams" (click)="send()">Send now</button></div>
     </section>
 
     <section class="card wide">
-      <div class="card-head"><h2>People with access</h2><span class="spacer"></span><button class="btn sm primary" (click)="addDlg().nativeElement.showModal()"><app-icon name="plus" />Add user</button></div>
+      <div class="card-head"><h2>People with access</h2><span class="spacer"></span>@if (online()) { <span class="hint">New people sign up with the link above; you approve them here.</span> } @else { <button class="btn sm primary" (click)="addDlg().nativeElement.showModal()"><app-icon name="plus" />Add user</button> }</div>
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th></th></tr></thead>
         <tbody>@for (u of active(); track u.id) {
@@ -63,7 +64,7 @@ import { fmtDateTime } from '../core/util';
               @for (ro of roles; track ro.v) { <option [value]="ro.v" [selected]="ro.v === u.role">{{ ro.l }}</option> }</select></td>
             <td class="muted">{{ u.last_login_at ? dt(u.last_login_at) : 'Never' }}</td>
             <td class="num">@if (u.id === meId()) { <span class="faint">You</span> } @else {
-              <div class="row" style="justify-content:flex-end"><button class="btn sm ghost" (click)="resetPw(u)">Reset password</button>
+              <div class="row" style="justify-content:flex-end">@if (!online()) { <button class="btn sm ghost" (click)="resetPw(u)">Reset password</button> }
                 <button class="btn sm" [class.danger]="u.active" (click)="toggle(u)">{{ u.active ? 'Remove access' : 'Restore' }}</button></div> }</td></tr>
         }</tbody>
       </table></div>
@@ -96,6 +97,7 @@ export class SettingsPage {
   active = computed(() => this.users().filter((u) => !u.pending));
   meId = computed(() => this.api.session()?.user?.id);
   r = computed(() => this.api.session()?.reminders);
+  online = computed(() => this.api.session()?.backend === 'supabase');
   signup = location.origin + location.pathname + '#/register';
   dt = (d: string) => fmtDateTime(d);
 

@@ -12,7 +12,7 @@ export interface Session {
   stages: string[]; exitStages: string[]; sources: string[];
   publicUrl: string; applyTemplate?: string;
   reminders: { email: boolean; teams: boolean; clamav: boolean };
-  registrationOpen: boolean; pendingUsers: number; demo?: boolean;
+  registrationOpen: boolean; pendingUsers: number; demo?: boolean; backend?: string; notConfigured?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

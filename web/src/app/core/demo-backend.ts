@@ -100,7 +100,7 @@ function audit(action: string, entity: string | null = null, entity_id: number |
   db.audit.unshift({ id: id('a'), at: now(), user_email: u?.email ?? null, action, entity, entity_id, detail: detail ? JSON.stringify(detail) : null });
   db.audit = db.audit.slice(0, 500);
 }
-const pubSettings = () => {
+export const pubSettings = () => {
   const s = db.settings;
   return { ...s, consent_text: s.consent_text_raw.replaceAll('{company}', s.company_name).replaceAll('{months}', String(s.retention_months)) };
 };
@@ -168,7 +168,9 @@ function anonymize(c: any) {
 }
 
 // ---------- router ----------
-function handle(method: string, path: string, q: URLSearchParams, b: any): any {
+/** Shared read logic (today list, reports, candidate shapes…). The Supabase backend reuses it on a snapshot of the rows the signed-in person may see. */
+export function useSnapshot(snapshot: any) { db = snapshot; }
+export function handle(method: string, path: string, q: URLSearchParams, b: any): any {
   const u = me();
   const m = (re: RegExp) => path.match(re);
   if (method === 'GET' && path === '/session') return {

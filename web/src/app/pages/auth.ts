@@ -23,13 +23,21 @@ const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spar
       @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
       <button class="btn primary" style="height:42px" [disabled]="busy()">Sign in</button>
       @if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:.9rem">New here? <a routerLink="/register">Create an account</a></p> }
+      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:.85rem"><a href="" (click)="$event.preventDefault(); forgot()">Forgot password?</a></p> }
+      @if (info()) { <div class="callout info"><app-icon name="mail" /><div>{{ info() }}</div></div> }
     </form>
     <p class="faint" style="font-size:.78rem;display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
   </div></div>`,
 })
 export class LoginPage {
   api = inject(Api); private router = inject(Router);
-  email = ''; password = ''; error = signal(''); busy = signal(false);
+  email = ''; password = ''; error = signal(''); busy = signal(false); info = signal('');
+  async forgot() {
+    this.error.set(''); this.info.set('');
+    if (!this.email) { this.error.set('Type your work email above first.'); return; }
+    try { await this.api.post('/forgot', { email: this.email }); this.info.set('If this email has an account, a password reset link is on its way. Check your inbox.'); }
+    catch (e) { this.error.set((e as Error).message); }
+  }
   fill() { this.email = 'nida@example.com'; this.password = 'demo-password-2026'; }
   async submit() {
     this.error.set(''); this.busy.set(true);
@@ -108,3 +116,45 @@ export class SetupPage {
     try { await this.api.post('/setup', this.f); await this.api.loadSession(); this.router.navigateByUrl('/today'); } catch (e) { this.error.set((e as Error).message); }
   }
 }
+
+@Component({
+  selector: 'app-reset',
+  imports: [FormsModule, RouterLink, Icon],
+  template: `
+  <div class="auth"><div class="card">
+    ${FRAME_TOP}
+    @if (done()) {
+      <div><h1>Password changed</h1><p class="muted" style="margin-top:6px">You can now sign in with your new password.</p></div>
+      <a class="btn primary" href="./#/login">Sign in</a>
+    } @else {
+      <div><h1>Choose a new password</h1><p class="muted" style="margin-top:6px">At least 12 characters.</p></div>
+      <form class="stack" (ngSubmit)="submit()">
+        <label class="field"><span>New password</span><input class="input" name="password" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="pw"></label>
+        <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="pw2"></label>
+        @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
+        <button class="btn primary" style="height:42px">Save new password</button>
+        <a routerLink="/login" class="muted" style="text-align:center;font-size:.9rem">Back to sign in</a>
+      </form>
+    }
+  </div></div>`,
+})
+export class ResetPage {
+  api = inject(Api); pw = ''; pw2 = ''; error = signal(''); done = signal(false);
+  async submit() {
+    if (this.pw !== this.pw2) { this.error.set('Passwords do not match.'); return; }
+    try { await this.api.post('/reset', { password: this.pw }); this.done.set(true); history.replaceState(null, '', location.pathname + '#/reset'); }
+    catch (e) { this.error.set((e as Error).message + ' The link may have expired — request a new one from the sign-in page.'); }
+  }
+}
+
+@Component({
+  selector: 'app-connect',
+  imports: [Icon],
+  template: `
+  <div class="auth"><div class="card">
+    ${FRAME_TOP}
+    <div><h1>Almost ready</h1><p class="muted" style="margin-top:6px">This copy of Hiring Desk isn't connected to its database yet.</p></div>
+    <div class="callout info"><app-icon name="shield" /><div>Your administrator adds the Supabase project address and public key to <b>config.json</b>, as described in the README (section “GitHub Pages”). Nothing else is needed.</div></div>
+  </div></div>`,
+})
+export class ConnectPage {}
