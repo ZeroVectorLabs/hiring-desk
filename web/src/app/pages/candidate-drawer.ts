@@ -1,0 +1,159 @@
+import { Component, ElementRef, HostListener, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Api } from '../core/api';
+import { Toasts } from '../core/toast';
+import { Icon } from '../core/icon';
+import { Drawer } from '../core/drawer';
+import { fmtDate, fmtDateTime, firstName, initials, money, waLink } from '../core/util';
+import { StageSelect } from './common';
+
+@Component({
+  selector: 'app-candidate-drawer',
+  imports: [FormsModule, Icon, StageSelect],
+  template: `
+  <div class="drawer">
+    <div class="drawer-backdrop" (click)="drawer.close()"></div>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Candidate">
+      @if (c(); as c) {
+        <div class="cd-head">
+          <div class="top">
+            <div class="avatar">{{ ini(c.full_name) }}</div>
+            <div style="min-width:0;flex:1"><h2 style="font-size:1.25rem">{{ c.full_name }}</h2>
+              <div class="muted" style="font-size:.88rem">{{ c.job_title }} · applied {{ date(c.applied_at) }} via {{ c.source }}</div></div>
+            <button class="btn ghost icon" aria-label="Close" (click)="drawer.close()"><app-icon name="x" /></button>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <app-stage-select [c]="c" (changed)="c$.set($event)" />
+            @if (c.phone) { <a class="btn sm" [href]="'tel:' + c.phone"><app-icon name="phone" />Call</a>
+              <a class="btn sm" [href]="wa(c.phone, 'Hi ' + first(c.full_name) + ', ')" target="_blank" rel="noopener noreferrer"><app-icon name="chat" />WhatsApp</a> }
+            @if (c.email) { <a class="btn sm" [href]="'mailto:' + c.email"><app-icon name="mail" />Email</a> }
+            @if (c.has_cv) { <button class="btn sm primary" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" />CV</button> }
+          </div>
+          <div class="stepper" aria-hidden="true">
+            @for (st of stages(); track st; let i = $index) {
+              <button tabindex="-1" [title]="st" [class.done]="i <= stepIdx()" (click)="isStaff() && save({ stage: st }, 'Moved to ' + st)"></button>
+            }
+          </div>
+          <div class="stepper-labels"><span>New</span><span>{{ c.stage === 'New' || c.stage === 'Hired' ? '' : c.stage }}</span><span>Hired</span></div>
+        </div>
+
+        <div class="cd-body">
+          @if (c.duplicates?.length) {
+            <div class="callout"><app-icon name="alert" /><div><b>Applied before. </b>
+              @for (d of c.duplicates; track d.id; let last = $last) { <a href="" (click)="$event.preventDefault(); drawer.open(d.id)">{{ d.job_title }} ({{ d.stage }}, {{ date(d.applied_at) }})</a>{{ last ? '' : ', ' }} }
+            </div></div>
+          }
+          @if (c.cv_scan === 'flagged') { <div class="callout"><app-icon name="alert" /><div>This PDF contains active content (scripts or attachments). Open it with care or ask the candidate for a plain copy.</div></div> }
+          @if (c.has_cv && c.cv_scan === 'unscanned') { <div class="callout info"><app-icon name="shield" /><div>{{ api.demo ? 'Demo: no real CV files are stored online.' : 'File type was verified. Antivirus scanning is not set up yet (see README).' }}</div></div> }
+
+          <section class="card card-pad"><h3 style="margin-bottom:12px">Details</h3>
+            <dl class="facts">
+              <div><dt>Phone / WhatsApp</dt><dd>{{ c.phone || '—' }}</dd></div><div><dt>Email</dt><dd>{{ c.email || '—' }}</dd></div>
+              <div><dt>Experience</dt><dd>{{ c.experience || '—' }}</dd></div><div><dt>Expected salary</dt><dd>{{ c.expected_salary ? money(c.expected_salary) + ' / month' : '—' }}</dd></div>
+              <div><dt>Earliest start</dt><dd>{{ c.earliest_start ? date(c.earliest_start) : '—' }}</dd></div><div><dt>Source</dt><dd>{{ c.source }}</dd></div>
+              <div><dt>CV file</dt><dd>{{ c.cv_name || '—' }}</dd></div><div><dt>Consent</dt><dd>{{ c.consent_at ? 'Given ' + date(c.consent_at) + ' (v. ' + c.consent_version + ')' : '—' }}</dd></div>
+            </dl>
+          </section>
+
+          <section class="card card-pad stack"><h3>Follow-up &amp; interview</h3>
+            <div class="grid-2">
+              <label class="field"><span>Next follow-up</span><input class="input" type="date" [value]="c.next_follow_up || ''" [disabled]="!isStaff()" (change)="save({ next_follow_up: $any($event.target).value || null }, 'Follow-up date saved')"></label>
+              <label class="field"><span>Interview date &amp; time</span><input class="input" type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
+            </div>
+            <label class="field"><span>Interviewer</span><input class="input" [value]="c.interviewer || ''" placeholder="e.g. Khun Arisa (Sales Manager)" (change)="save({ interviewer: $any($event.target).value })"></label>
+            <div class="field"><span>Score (1–10)</span>
+              <div class="score">@for (n of ten; track n) { <button [class.on]="c.score === n" [attr.aria-pressed]="c.score === n" (click)="save({ score: c.score === n ? null : n }, 'Score saved')">{{ n }}</button> }</div></div>
+          </section>
+
+          <section class="card card-pad stack">
+            <div class="row"><h3>Notes</h3><span class="spacer"></span><span class="faint" style="font-size:.76rem">Encrypted · no ID numbers or health info</span></div>
+            <textarea class="input" placeholder="Phone screen notes, salary discussion, impressions…" [(ngModel)]="notes"></textarea>
+            <div><button class="btn sm primary" (click)="save({ notes: notes }, 'Notes saved')">Save notes</button></div>
+          </section>
+
+          @if (isStaff()) {
+            <section class="card card-pad stack"><h3>Send a message</h3>
+              <div class="row">@for (t of templates(); track t.key) { <button class="btn sm" (click)="openTemplate(t)">{{ t.name }}</button> }</div>
+            </section>
+          }
+
+          <section class="card card-pad"><h3 style="margin-bottom:12px">History</h3>
+            <ul class="timeline">@for (h of c.history; track $index) {
+              <li><div><b>{{ h.from_stage ? h.from_stage + ' → ' + h.to_stage : 'Applied' }}</b> <span class="faint">{{ dt(h.changed_at) }}{{ h.by_name ? ' · ' + h.by_name : '' }}</span></div></li>
+            }</ul>
+          </section>
+
+          @if (isStaff()) {
+            <section class="card card-pad stack"><h3>Privacy (PDPA)</h3>
+              <p class="muted" style="font-size:.86rem">If the candidate asks to see or delete their data, use these buttons. Erasing removes their personal data and CV permanently and keeps only anonymous numbers for reports.</p>
+              <div class="row">
+                <button class="btn sm" (click)="api.download('/candidates/' + c.id + '/export', 'candidate-data.json')"><app-icon name="download" />Export their data</button>
+                <button class="btn sm danger" (click)="eraseDlg().nativeElement.showModal()"><app-icon name="trash" />Erase personal data</button>
+              </div>
+            </section>
+          }
+        </div>
+
+        <dialog #erase>
+          <div class="dlg-head"><h2>Erase this candidate?</h2></div>
+          <div class="dlg-body"><p class="muted">{{ c.full_name }}'s personal details and CV will be permanently deleted. This cannot be undone.</p></div>
+          <div class="dlg-foot"><button class="btn" (click)="erase.close()">Cancel</button><button class="btn danger" (click)="doErase(); erase.close()">Erase permanently</button></div>
+        </dialog>
+      } @else { <div class="empty">Loading…</div> }
+
+      <dialog #msg>
+        @if (tpl(); as t) {
+          <div class="dlg-head"><h2>{{ t.name }}</h2><span class="spacer"></span><button class="btn ghost sm icon" aria-label="Close" (click)="msg.close()"><app-icon name="x" /></button></div>
+          <div class="dlg-body"><p class="muted" style="font-size:.85rem">Edit if needed, then send it from your own WhatsApp or email.</p>
+            <textarea class="input" style="min-height:220px" [(ngModel)]="tplBody"></textarea></div>
+          <div class="dlg-foot">
+            <button class="btn" (click)="toasts.copy(tplBody, 'Message copied')"><app-icon name="copy" />Copy</button>
+            @if (c()?.email) { <a class="btn" [href]="mailto()" (click)="msg.close()"><app-icon name="mail" />Email</a> }
+            @if (c()?.phone) { <a class="btn primary" [href]="wa(c()!.phone, tplBody)" target="_blank" rel="noopener noreferrer" (click)="msg.close()"><app-icon name="chat" />WhatsApp</a> }
+          </div>
+        }
+      </dialog>
+    </div>
+  </div>`,
+})
+export class CandidateDrawer {
+  api = inject(Api); drawer = inject(Drawer); toasts = inject(Toasts);
+  candidateId = input.required<number>();
+  c$ = signal<any>(null); c = this.c$.asReadonly();
+  templates = signal<any[]>([]); tpl = signal<any>(null); tplBody = ''; notes = '';
+  eraseDlg = viewChild.required<ElementRef<HTMLDialogElement>>('erase');
+  msgDlg = viewChild.required<ElementRef<HTMLDialogElement>>('msg');
+  ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  ini = initials; date = fmtDate; dt = fmtDateTime; money = money; wa = waLink; first = firstName;
+  isStaff = computed(() => this.api.session()?.user?.role !== 'manager');
+  stages = computed(() => this.api.session()?.stages ?? []);
+  stepIdx = computed(() => this.stages().indexOf(this.c()?.stage));
+  ivValue = computed(() => { const v = this.c()?.interview_at; return v ? (v.length === 10 ? v + 'T09:00' : v) : ''; });
+
+  constructor() {
+    effect(() => { const id = this.candidateId(); this.load(id); });
+    if (this.isStaff()) this.api.get('/templates').then((t) => this.templates.set(t));
+  }
+  @HostListener('document:keydown.escape') esc() { this.drawer.close(); }
+
+  async load(id: number) {
+    try { const c = await this.api.get(`/candidates/${id}`); this.c$.set(c); this.notes = c.notes || ''; }
+    catch (e) { this.toasts.error(e); this.drawer.close(); }
+  }
+  async save(body: any, msg = 'Saved') {
+    try { const c = await this.api.patch(`/candidates/${this.c()!.id}`, body); this.c$.set(c); this.toasts.show(msg); this.api.changed.update((n) => n + 1); }
+    catch (e) { this.toasts.error(e); }
+  }
+  async doErase() {
+    await this.api.post(`/candidates/${this.c()!.id}/erase`, { reason: 'Candidate request' });
+    this.toasts.show('Personal data erased'); this.api.changed.update((n) => n + 1); this.drawer.close();
+  }
+  openTemplate(t: any) {
+    const c = this.c()!; const s = this.api.session()!;
+    const fill = (x: string) => (x || '').replaceAll('{name}', firstName(c.full_name)).replaceAll('{position}', c.job_title).replaceAll('{company}', s.settings.company_name)
+      .replaceAll('{sender}', s.user!.name).replaceAll('{interview_date}', c.interview_at ? fmtDateTime(c.interview_at) : '[date & time]');
+    this.tpl.set({ ...t, subject: fill(t.subject) }); this.tplBody = fill(t.body);
+    setTimeout(() => this.msgDlg().nativeElement.showModal());
+  }
+  mailto() { return `mailto:${this.c()?.email}?subject=${encodeURIComponent(this.tpl()?.subject || '')}&body=${encodeURIComponent(this.tplBody)}`; }
+}

@@ -20,12 +20,15 @@ app.use(helmet({
       'default-src': ["'self'"],
       'script-src': ["'self'"],
       'style-src': ["'self'"],
+      'style-src-elem': ["'self'"],
+      // Angular sets style="" attributes (layout only). Allowed for attributes, never for <style> blocks or scripts.
+      'style-src-attr': ["'unsafe-inline'"],
       'img-src': ["'self'", 'data:'],
       'font-src': ["'self'"],
       'connect-src': ["'self'"],
       'form-action': ["'self'"],
       'frame-ancestors': ["'none'"],
-      'base-uri': ["'none'"],
+      'base-uri': ["'self'"],
       'object-src': ["'none'"],
       ...(config.secureCookies ? { 'upgrade-insecure-requests': [] } : {}),
     },
@@ -44,9 +47,12 @@ app.use(sessionMiddleware);
 app.use('/api/public', publicRouter);
 app.use('/api', api);
 
-const pub = path.join(config.root, 'public');
-app.get(['/apply', '/apply/:slug'], (req, res) => res.sendFile(path.join(pub, 'apply.html')));
+// Angular frontend (built into web/dist with `npm run build`).
+const pub = path.join(config.root, 'web', 'dist');
+// Old-style application links keep working: /apply/<job> -> /#/apply/<job>
+app.get(['/apply', '/apply/:slug'], (req, res) => res.redirect(302, '/#/apply' + (req.params.slug ? '/' + encodeURIComponent(req.params.slug) : '')));
 app.use(express.static(pub, { index: 'index.html', dotfiles: 'deny', maxAge: 0 }));
+app.get('/', (req, res) => res.status(503).send('Frontend not built yet. Run: npm run build'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 

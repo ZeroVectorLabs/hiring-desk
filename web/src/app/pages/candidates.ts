@@ -1,0 +1,76 @@
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Api } from '../core/api';
+import { Icon } from '../core/icon';
+import { Drawer } from '../core/drawer';
+import { ago, fmtShort, localDate } from '../core/util';
+import { Empty, Person, StageSelect, WaButton } from './common';
+
+@Component({
+  selector: 'app-candidates',
+  imports: [Icon, Person, StageSelect, WaButton, Empty],
+  template: `
+  <div class="page-head"><div class="grow"><h1>Candidates</h1><p>Everyone who applied, in one list. Click a name for details.</p></div>
+    <span class="faint">{{ list().length }} candidate{{ list().length === 1 ? '' : 's' }}</span></div>
+  <div class="row" style="margin-bottom:14px">
+    <label class="search"><app-icon name="search" /><span class="sr-only">Search</span>
+      <input class="input" type="search" placeholder="Search by name" [value]="f().q" (input)="onSearch($any($event.target).value)"></label>
+    <select class="input" style="width:auto" aria-label="Job" (change)="set('job', $any($event.target).value)">
+      <option value="">All jobs</option>@for (j of jobs(); track j.id) { <option [value]="j.id" [selected]="f().job == j.id">{{ j.title }}</option> }</select>
+    <select class="input" style="width:auto" aria-label="Step" (change)="set('stage', $any($event.target).value)">
+      <option value="active" [selected]="f().stage === 'active'">Active</option><option value="" [selected]="f().stage === ''">All steps</option>
+      @for (st of stages(); track st) { <option [value]="st" [selected]="f().stage === st">{{ st }}</option> }</select>
+    <select class="input" style="width:auto" aria-label="Source" (change)="set('source', $any($event.target).value)">
+      <option value="">All sources</option>@for (x of api.session()?.sources; track x) { <option [value]="x" [selected]="f().source === x">{{ x }}</option> }</select>
+  </div>
+  <section class="card">
+    @if (list().length) {
+      <div class="table-wrap"><table class="table responsive">
+        <thead><tr><th>Candidate</th><th>Step</th><th>Follow-up</th><th class="hide-sm">Source</th><th class="hide-sm">Experience</th><th class="hide-sm">Applied</th><th class="num"></th></tr></thead>
+        <tbody>
+          @for (c of list(); track c.id) {
+            @let overdue = c.next_follow_up && c.next_follow_up < today && !['Hired','Rejected','Withdrawn','New'].includes(c.stage);
+            <tr [class.is-new]="c.stage === 'New'" [class.is-overdue]="overdue">
+              <td data-span><app-person [c]="c" [sub]="c.job_title + (c.phone ? ' · ' + c.phone : '')" /></td>
+              <td><app-stage-select [c]="c" /></td>
+              <td>
+                @if (c.next_follow_up) { <span class="chip" [class.red]="overdue" [class.amber]="c.next_follow_up === today">{{ overdue ? 'Overdue · ' + short(c.next_follow_up) : c.next_follow_up === today ? 'Today' : short(c.next_follow_up) }}</span> }
+                @else if (c.stage === 'New') { <span class="chip s-new">Not contacted</span> } @else { <span class="faint">—</span> }
+              </td>
+              <td class="hide-sm">{{ c.source }}</td>
+              <td class="hide-sm muted">{{ c.experience }}</td>
+              <td class="hide-sm muted">{{ ago(c.applied_at) }}</td>
+              <td class="num"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><app-wa [c]="c" />
+                @if (c.has_cv) { <button class="btn sm icon" title="Download CV" aria-label="Download CV" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" /></button> }</div></td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    } @else { <app-empty text="No candidates match these filters." /> }
+  </section>`,
+})
+export class CandidatesPage {
+  api = inject(Api); private route = inject(ActivatedRoute); private router = inject(Router); private drawer = inject(Drawer);
+  today = localDate(); short = fmtShort; ago = ago;
+  jobs = signal<any[]>([]); list = signal<any[]>([]);
+  f = signal({ q: '', job: '', stage: 'active', source: '' });
+  stages = computed(() => [...(this.api.session()?.stages ?? []), ...(this.api.session()?.exitStages ?? [])]);
+  private timer: any;
+
+  constructor() {
+    const p = this.route.snapshot.queryParamMap;
+    this.f.set({ q: p.get('q') ?? '', job: p.get('job') ?? '', stage: p.get('stage') ?? 'active', source: p.get('source') ?? '' });
+    if (p.get('id')) this.drawer.open(+p.get('id')!);
+    this.api.get('/jobs').then((j) => this.jobs.set(j));
+    effect(() => { this.api.changed(); this.load(this.f()); });
+  }
+  async load(f: any) {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '') as any).toString();
+    this.list.set(await this.api.get('/candidates?' + qs));
+  }
+  set(k: string, v: string) {
+    this.f.update((f) => ({ ...f, [k]: v }));
+    this.router.navigate([], { queryParams: { ...this.f(), q: this.f().q || null }, replaceUrl: true });
+  }
+  onSearch(v: string) { clearTimeout(this.timer); this.timer = setTimeout(() => this.set('q', v), 250); }
+}

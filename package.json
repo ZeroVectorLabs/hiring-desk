@@ -10,7 +10,10 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
-    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js"
+    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "build": "npm --prefix web install && npm --prefix web exec ng build",
+    "build:pages": "npm --prefix web install && npm --prefix web exec ng build -- --configuration pages",
+    "dev:web": "npm --prefix web exec ng serve -- --configuration development"
   },
   "dependencies": {
     "express": "^4.22.3",

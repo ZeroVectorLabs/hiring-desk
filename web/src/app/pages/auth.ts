@@ -1,0 +1,110 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { Icon } from '../core/icon';
+
+const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b></div>`;
+
+@Component({
+  selector: 'app-login',
+  imports: [FormsModule, RouterLink, Icon],
+  template: `
+  <div class="auth"><div class="card">
+    ${FRAME_TOP}
+    <div><h1>Welcome back</h1><p class="muted" style="margin-top:6px">Sign in to see who needs a reply today.</p></div>
+    @if (api.demo) {
+      <div class="demo-hint"><b>Online demo</b> — fictional data only.<br>Admin: <code>nida&#64;example.com</code><br>Hiring manager: <code>arisa&#64;example.com</code><br>Password: <code>demo-password-2026</code>
+        <div style="margin-top:8px"><button type="button" class="btn sm" (click)="fill()">Fill in admin login</button></div></div>
+    }
+    <form class="stack" (ngSubmit)="submit()">
+      <label class="field"><span>Work email</span><input class="input" name="email" type="email" autocomplete="username" required [(ngModel)]="email"></label>
+      <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
+      @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
+      <button class="btn primary" style="height:42px" [disabled]="busy()">Sign in</button>
+      @if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:.9rem">New here? <a routerLink="/register">Create an account</a></p> }
+    </form>
+    <p class="faint" style="font-size:.78rem;display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
+  </div></div>`,
+})
+export class LoginPage {
+  api = inject(Api); private router = inject(Router);
+  email = ''; password = ''; error = signal(''); busy = signal(false);
+  fill() { this.email = 'nida@example.com'; this.password = 'demo-password-2026'; }
+  async submit() {
+    this.error.set(''); this.busy.set(true);
+    try { await this.api.post('/login', { email: this.email, password: this.password }); await this.api.loadSession(); this.router.navigateByUrl('/today'); }
+    catch (e) { this.error.set((e as Error).message); }
+    this.busy.set(false);
+  }
+}
+
+@Component({
+  selector: 'app-register',
+  imports: [FormsModule, RouterLink, Icon],
+  template: `
+  <div class="auth"><div class="card">
+    ${FRAME_TOP}
+    @if (!api.session()?.registrationOpen) {
+      <div><h1>Registration is closed</h1><p class="muted" style="margin-top:6px">Ask your HR administrator to create an account for you.</p></div>
+      <a class="btn" routerLink="/login">Back to sign in</a>
+    } @else if (sent()) {
+      <div><h1>Request sent</h1></div>
+      <div class="callout info"><app-icon name="check" /><div><b>Thank you. </b>An administrator will review your request and choose what you can see. You can sign in once it is approved.</div></div>
+      <a class="btn" routerLink="/login">Back to sign in</a>
+    } @else {
+      <div><h1>Create an account</h1><p class="muted" style="margin-top:6px">For hiring managers and HR staff. An administrator approves each new account before it can see any candidate.</p></div>
+      <form class="stack" (ngSubmit)="submit()">
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website">
+        <label class="field"><span>Full name</span><input class="input" name="name" autocomplete="name" required [(ngModel)]="f.name"></label>
+        <label class="field"><span>Work email</span><input class="input" name="email" type="email" autocomplete="username" required [(ngModel)]="f.email"></label>
+        <label class="field"><span>Your role or department <span class="faint">(optional)</span></span><input class="input" name="note" maxlength="200" placeholder="e.g. Sales Manager — hiring for my team" [(ngModel)]="f.note"></label>
+        <label class="field"><span>Password (12+ characters)</span><input class="input" name="password" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password"></label>
+        <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password2"></label>
+        @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
+        <button class="btn primary" style="height:42px" [disabled]="busy()">Request access</button>
+        <p class="muted" style="text-align:center;font-size:.9rem">Already have an account? <a routerLink="/login">Sign in</a></p>
+      </form>
+    }
+    <p class="faint" style="font-size:.78rem;display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
+  </div></div>`,
+})
+export class RegisterPage {
+  api = inject(Api);
+  f = { name: '', email: '', note: '', password: '', password2: '', website: '' };
+  error = signal(''); busy = signal(false); sent = signal(false);
+  async submit() {
+    this.error.set('');
+    if (this.f.password !== this.f.password2) { this.error.set('Passwords do not match.'); return; }
+    this.busy.set(true);
+    try { await this.api.post('/register', this.f); this.sent.set(true); } catch (e) { this.error.set((e as Error).message); }
+    this.busy.set(false);
+  }
+}
+
+@Component({
+  selector: 'app-setup',
+  imports: [FormsModule, Icon],
+  template: `
+  <div class="auth"><div class="card">
+    ${FRAME_TOP}
+    <div><h1>First-time setup</h1><p class="muted" style="margin-top:6px">Create the administrator account. You can add hiring managers later.</p></div>
+    <form class="stack" (ngSubmit)="submit()">
+      <label class="field"><span>Company name</span><input class="input" name="company" required [(ngModel)]="f.company"></label>
+      <label class="field"><span>Your name</span><input class="input" name="name" required [(ngModel)]="f.name"></label>
+      <label class="field"><span>Work email</span><input class="input" name="email" type="email" autocomplete="username" required [(ngModel)]="f.email"></label>
+      <label class="field"><span>Password (12+ characters)</span><input class="input" name="password" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password"></label>
+      <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password2"></label>
+      @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
+      <button class="btn primary" style="height:42px">Create admin account</button>
+    </form>
+  </div></div>`,
+})
+export class SetupPage {
+  api = inject(Api); private router = inject(Router);
+  f = { company: '', name: '', email: '', password: '', password2: '' }; error = signal('');
+  async submit() {
+    if (this.f.password !== this.f.password2) { this.error.set('Passwords do not match.'); return; }
+    try { await this.api.post('/setup', this.f); await this.api.loadSession(); this.router.navigateByUrl('/today'); } catch (e) { this.error.set((e as Error).message); }
+  }
+}

@@ -26,6 +26,7 @@ api.get('/session', (req, res) => {
     settings: req.user ? repo.publicSettings() : null,
     stages: STAGES, exitStages: EXIT_STAGES, sources: SOURCES,
     publicUrl: config.publicUrl,
+    applyTemplate: `${config.publicUrl}/#/apply/{slug}`,
     reminders: { email: !!config.smtp.host, teams: !!config.teamsWebhook, clamav: !!config.clamscanPath },
     registrationOpen: repo.getSetting('registration_open') === 'true',
     pendingUsers: req.user?.role === 'admin' ? db.prepare('SELECT COUNT(*) AS n FROM users WHERE pending = 1').get().n : 0,

@@ -2,3 +2,7 @@ node_modules/
 data/
 .env
 *.log
+web/node_modules/
+web/dist/
+web/dist-pages/
+web/.angular/

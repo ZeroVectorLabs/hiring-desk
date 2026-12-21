@@ -1,5 +1,8 @@
 # Hiring Desk — recruitment tracker
 
+**Live demo:** https://zerovectorlabs.github.io/hiring-desk/ — fictional data that stays in your browser
+(admin `nida@example.com` / `demo-password-2026`).
+
 One place for every candidate: an application link candidates fill in themselves, a one-click
 pipeline, a daily "who needs a reply" list, and hiring reports that update themselves.
 Runs **locally** on one computer. Built to move to **Supabase** later.
@@ -10,6 +13,7 @@ Needs **Node.js 22.13 or newer** (https://nodejs.org → LTS).
 
 ```bash
 npm install
+npm run build      # builds the Angular frontend (once, and after updates)
 npm start
 ```
 
@@ -61,6 +65,14 @@ It sends every morning at the time set in Settings. The message includes names a
 application link until the app is hosted at a real address with HTTPS (set `PUBLIC_URL` and `HOST`),
 or moved to the Supabase phase. Until then you can test the form yourself at `/apply`.
 
+## Frontend (Angular)
+
+- `npm run dev:web` — Angular dev server on :4200 (proxies `/api` to the Node server on :3000).
+- `npm run build` — production build into `web/dist`, served by the Node server.
+- `npm run build:pages` — the **GitHub Pages demo** into `web/dist-pages`: the same app, but a small demo
+  backend runs inside the browser with fictional data (nothing is sent anywhere; CV files are never read).
+  `.github/workflows/pages.yml` publishes it automatically to the `gh-pages` branch on every push.
+
 ## Security & privacy
 
 See **[docs/SECURITY.md](docs/SECURITY.md)** — ISO 27001/27701 and PDPA mapping, and the checklist
@@ -80,7 +92,9 @@ server/            Node + Express API
   auth.js          sessions, CSRF, lockout, audit
   routes/          staff API, public apply API
   services/        file checks / virus scan, reminders, retention
-public/            frontend (no build step, no CDN)
+web/               Angular 22 frontend (standalone components, signals, no CDN)
+  src/app/core/    API client, demo backend for GitHub Pages, icons, helpers
+  src/app/pages/   Today, Candidates, Jobs, Reports, Messages, Settings, Audit, Apply, Sign-in/up
 supabase/schema.sql  Postgres schema with Row Level Security + private CV bucket
 docs/SECURITY.md
 scripts/seed-demo.js

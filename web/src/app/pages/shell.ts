@@ -1,0 +1,107 @@
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Drawer } from '../core/drawer';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Api } from '../core/api';
+import { Icon } from '../core/icon';
+import { Toasts } from '../core/toast';
+import { initials } from '../core/util';
+import { resetDemo } from '../core/demo-backend';
+import { CandidateDrawer } from './candidate-drawer';
+
+
+interface NavItem { path: string; label: string; icon: string; roles?: string[]; admin?: boolean }
+const NAV: NavItem[] = [
+  { path: 'today', label: 'Today', icon: 'today' },
+  { path: 'candidates', label: 'Candidates', icon: 'users' },
+  { path: 'jobs', label: 'Jobs', icon: 'brief' },
+  { path: 'reports', label: 'Reports', icon: 'chart' },
+  { path: 'templates', label: 'Messages', icon: 'mail', roles: ['admin', 'recruiter'] },
+  { path: 'settings', label: 'Settings', icon: 'gear', roles: ['admin'], admin: true },
+  { path: 'audit', label: 'Audit log', icon: 'shield', roles: ['admin'], admin: true },
+];
+
+@Component({
+  selector: 'app-shell',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, CandidateDrawer],
+  template: `
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark"><app-icon name="spark" /></div><div>Hiring Desk<small>{{ s()?.settings?.company_name }}</small></div></div>
+      <nav class="nav" aria-label="Main">
+        @for (n of main(); track n.path) { <ng-container *ngTemplateOutlet="link; context: { $implicit: n }" /> }
+        @if (adminItems().length) { <div class="nav-sep">Admin</div> }
+        @for (n of adminItems(); track n.path) { <ng-container *ngTemplateOutlet="link; context: { $implicit: n }" /> }
+      </nav>
+      <div class="sidebar-foot">
+        <div class="row" style="gap:6px">
+          <button class="btn ghost sm" (click)="toggleTheme()"><app-icon name="moon" />Theme</button>
+          <button class="btn ghost sm" (click)="logout()"><app-icon name="logout" />Sign out</button>
+        </div>
+        <div class="me"><div class="avatar">{{ initials(s()?.user?.name) }}</div>
+          <div class="who"><b>{{ s()?.user?.name }}</b><span>{{ s()?.user?.role === 'manager' ? 'Hiring manager' : s()?.user?.role }}</span></div></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="mobile-top"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b><span class="spacer"></span>
+        <button class="btn ghost sm icon" (click)="toggleTheme()" aria-label="Theme"><app-icon name="moon" /></button>
+        <button class="btn ghost sm icon" (click)="logout()" aria-label="Sign out"><app-icon name="logout" /></button></div>
+      @if (api.demo) {
+        <div class="demo-bar no-print"><app-icon name="alert" /><span><b>Online demo.</b> Fictional data, saved only in this browser. Nothing is sent anywhere.</span>
+          <span class="spacer"></span><button class="btn sm" (click)="reset()"><app-icon name="refresh" />Reset demo</button></div>
+      }
+      <router-outlet />
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main">
+      @for (n of items().slice(0, 5); track n.path) {
+        <a [routerLink]="'/' + n.path" routerLinkActive #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
+          <app-icon [name]="n.icon" />{{ n.label }}
+          @if (n.path === 'today' && badge()) { <span class="count">{{ badge() }}</span> }
+        </a>
+      }
+    </nav>
+  </div>
+
+  <ng-template #link let-n>
+    <a [routerLink]="'/' + n.path" routerLinkActive #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
+      <app-icon [name]="n.icon" />{{ n.label }}
+      @if (n.path === 'today' && badge()) { <span class="count">{{ badge() }}</span> }
+      @if (n.path === 'settings' && s()?.pendingUsers) { <span class="count" title="Access requests">{{ s()?.pendingUsers }}</span> }
+    </a>
+  </ng-template>
+
+  @if (drawer.id(); as id) { <app-candidate-drawer [candidateId]="id" /> }
+  `,
+})
+export class Shell {
+  api = inject(Api); drawer = inject(Drawer); private router = inject(Router); private toasts = inject(Toasts);
+  s = this.api.session; initials = initials;
+  badge = signal(0);
+  items = computed(() => NAV.filter((n) => !n.roles || n.roles.includes(this.s()?.user?.role ?? '')));
+  main = computed(() => this.items().filter((n) => !n.admin));
+  adminItems = computed(() => this.items().filter((n) => n.admin));
+
+  constructor() {
+    effect(() => { this.api.changed(); this.refreshBadge(); });
+  }
+  async refreshBadge() {
+    try { const t = await this.api.get('/today'); this.badge.set(t.overdue.length + t.dueToday.length + t.fresh.length); } catch { /* ignore */ }
+  }
+  toggleTheme() {
+    const el = document.documentElement;
+    const cur = el.dataset['theme'] || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    el.dataset['theme'] = cur === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', el.dataset['theme']); } catch { /* ignore */ }
+  }
+  async logout() {
+    await this.api.post('/logout'); this.api.session.set(null); this.drawer.close();
+    await this.api.loadSession(); this.router.navigateByUrl('/login');
+  }
+  async reset() {
+    resetDemo(); this.drawer.close(); this.toasts.show('Demo data reset');
+    await this.api.loadSession();
+    if (!this.api.session()?.user) this.router.navigateByUrl('/login'); else this.api.changed.update((n) => n + 1);
+  }
+}
