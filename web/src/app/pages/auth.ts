@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
@@ -22,7 +22,8 @@ const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spar
       <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
       @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
       <button class="btn primary" style="height:42px" [disabled]="busy()">Sign in</button>
-      @if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:.9rem">New here? <a routerLink="/register">Create an account</a></p> }
+      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:.9rem">First time? <a routerLink="/register">Set up your login</a></p> }
+      @else if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:.9rem">New here? <a routerLink="/register">Create an account</a></p> }
       @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:.85rem"><a href="" (click)="$event.preventDefault(); forgot()">Forgot password?</a></p> }
       @if (info()) { <div class="callout info"><app-icon name="mail" /><div>{{ info() }}</div></div> }
     </form>
@@ -53,7 +54,18 @@ export class LoginPage {
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}
-    @if (!api.session()?.registrationOpen) {
+    @if (online()) {
+      <div><h1>Set up your login</h1><p class="muted" style="margin-top:6px">For HR staff your administrator has added. Use the same email they added, and choose a password.</p></div>
+      <form class="stack" (ngSubmit)="submit()">
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website">
+        <label class="field"><span>Work email</span><input class="input" name="email" type="email" autocomplete="username" required [(ngModel)]="f.email"></label>
+        <label class="field"><span>Choose a password (12+ characters)</span><input class="input" name="password" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password"></label>
+        <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password2"></label>
+        @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
+        <button class="btn primary" style="height:42px" [disabled]="busy()">Create my login</button>
+        <p class="muted" style="text-align:center;font-size:.9rem">Already set up? <a routerLink="/login">Sign in</a></p>
+      </form>
+    } @else if (!api.session()?.registrationOpen) {
       <div><h1>Registration is closed</h1><p class="muted" style="margin-top:6px">Ask your HR administrator to create an account for you.</p></div>
       <a class="btn" routerLink="/login">Back to sign in</a>
     } @else if (sent()) {
@@ -78,14 +90,18 @@ export class LoginPage {
   </div></div>`,
 })
 export class RegisterPage {
-  api = inject(Api);
+  api = inject(Api); private router = inject(Router);
+  online = computed(() => this.api.session()?.backend === 'supabase');
   f = { name: '', email: '', note: '', password: '', password2: '', website: '' };
   error = signal(''); busy = signal(false); sent = signal(false);
   async submit() {
     this.error.set('');
     if (this.f.password !== this.f.password2) { this.error.set('Passwords do not match.'); return; }
     this.busy.set(true);
-    try { await this.api.post('/register', this.f); this.sent.set(true); } catch (e) { this.error.set((e as Error).message); }
+    try {
+      const r = await this.api.post('/register', this.f);
+      if (r?.signedIn) { await this.api.loadSession(); this.router.navigateByUrl('/today'); } else this.sent.set(true);
+    } catch (e) { this.error.set((e as Error).message); }
     this.busy.set(false);
   }
 }

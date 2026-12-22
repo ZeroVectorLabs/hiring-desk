@@ -408,3 +408,75 @@ create policy cv_delete on storage.objects for delete to authenticated
 -- ---------- optional: automatic retention every night (needs the pg_cron extension) ----------
 -- create extension if not exists pg_cron;
 -- select cron.schedule('hiring-desk-retention', '0 2 * * *', $$ select public.run_retention() $$);
+
+-- =====================================================================
+-- HR-only access (applied as migration "hr_only_invites"):
+-- no public sign-up; an HR admin adds a colleague's email in Settings → HR team,
+-- and only those emails can create a login (active straight away).
+-- In Supabase → Authentication: Site URL = the GitHub Pages address, and
+-- "Confirm email" is off (the invite list is the gate).
+-- =====================================================================
+create table if not exists public.staff_invites (
+  email text primary key,
+  name text not null,
+  role text not null default 'recruiter' check (role in ('admin','recruiter')),
+  invited_by uuid references public.profiles(id) on delete set null,
+  invited_at timestamptz not null default now(),
+  used_at timestamptz
+);
+alter table public.staff_invites enable row level security;
+drop policy if exists p_invites_admin on public.staff_invites;
+create policy p_invites_admin on public.staff_invites for select to authenticated using (public.my_role() = 'admin');
+revoke insert, update, delete on public.staff_invites from anon, authenticated;
+update public.settings set value = 'false' where key = 'registration_open';
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare first boolean := not exists (select 1 from public.profiles);
+        inv public.staff_invites;
+begin
+  if not first then
+    select * into inv from public.staff_invites
+      where email = lower(new.email) and used_at is null and invited_at > now() - interval '30 days';
+    if inv.email is null then
+      raise exception 'This email has not been added by your HR administrator.';
+    end if;
+    update public.staff_invites set used_at = now() where email = inv.email;
+  end if;
+  insert into public.profiles(id, email, name, role, active, pending)
+  values (new.id, lower(new.email),
+          coalesce(inv.name, nullif(new.raw_user_meta_data->>'name', ''), split_part(new.email, '@', 1)),
+          case when first then 'admin' else inv.role end, true, false);
+  if first and nullif(new.raw_user_meta_data->>'company', '') is not null then
+    update public.settings set value = new.raw_user_meta_data->>'company' where key = 'company_name';
+  end if;
+  insert into public.audit_log(user_id, user_email, action, entity, entity_id)
+  values (new.id, lower(new.email), case when first then 'setup.admin_created' else 'user.account_created' end, 'user', new.id::text);
+  return new;
+end $$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+create or replace function public.invite_staff(p_email text, p_name text, p_role text default 'recruiter') returns void
+language plpgsql security definer set search_path = public as $$
+declare e text := lower(trim(p_email));
+begin
+  if public.my_role() is distinct from 'admin' then raise exception 'Not allowed'; end if;
+  if e !~ '^[^@\s]+@[^@\s]+\.[^@\s]{2,}$' then raise exception 'Please enter a valid email address.'; end if;
+  if length(trim(coalesce(p_name, ''))) < 2 then raise exception 'Please enter their name.'; end if;
+  if exists (select 1 from public.profiles where email = e) then raise exception 'This person already has a login.'; end if;
+  insert into public.staff_invites(email, name, role, invited_by) values (e, trim(p_name), coalesce(nullif(p_role, ''), 'recruiter'), auth.uid())
+  on conflict (email) do update set name = excluded.name, role = excluded.role, invited_by = excluded.invited_by, invited_at = now(), used_at = null;
+  perform public.write_audit('user.invited', 'user', e, p_role);
+end $$;
+
+create or replace function public.remove_invite(p_email text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() is distinct from 'admin' then raise exception 'Not allowed'; end if;
+  delete from public.staff_invites where email = lower(trim(p_email)) and used_at is null;
+  perform public.write_audit('user.invite_removed', 'user', lower(trim(p_email)), null);
+end $$;
+revoke execute on function public.invite_staff(text, text, text) from public, anon;
+revoke execute on function public.remove_invite(text) from public, anon;
+grant execute on function public.invite_staff(text, text, text) to authenticated;
+grant execute on function public.remove_invite(text) to authenticated;

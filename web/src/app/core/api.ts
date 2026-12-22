@@ -30,6 +30,7 @@ export class Api {
   post<T = any>(path: string, body: any = {}) { return this.req<T>('POST', path, body); }
   patch<T = any>(path: string, body: any) { return this.req<T>('PATCH', path, body); }
   put<T = any>(path: string, body: any) { return this.req<T>('PUT', path, body); }
+  del<T = any>(path: string) { return this.req<T>('DELETE', path); }
 
   private async req<T>(method: string, path: string, body?: any): Promise<T> {
     let headers = new HttpHeaders({ Accept: 'application/json' });

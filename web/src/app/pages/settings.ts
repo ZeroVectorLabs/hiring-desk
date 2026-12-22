@@ -33,9 +33,11 @@ import { fmtDateTime } from '../core/util';
       <label class="field"><span>Company name</span><input class="input" [(ngModel)]="st.company_name"></label>
       <label class="field"><span>Keep data of people not hired for (months)</span><input class="input" type="number" min="1" max="60" [(ngModel)]="st.retention_months"></label>
       <p class="faint" style="font-size:.8rem">After this period without activity, candidates who were not hired are anonymised automatically: name, contacts, notes and CV are deleted; anonymous numbers stay for reports.</p>
-      <label class="row" style="font-weight:560"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--accent)" [(ngModel)]="st.registration_open">Allow people to request an account (sign-up page)</label>
-      <label class="field"><span>Only allow these email domains</span><input class="input" placeholder="e.g. siamsupply.co.th (leave empty to allow any email)" [(ngModel)]="st.allowed_domains"></label>
-      <p class="faint" style="font-size:.8rem">New accounts can see nothing until you approve them here and pick their role. Sign-up link: {{ signup }}</p>
+      @if (!online()) {
+        <label class="row" style="font-weight:560"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--accent)" [(ngModel)]="st.registration_open">Allow people to request an account (sign-up page)</label>
+        <label class="field"><span>Only allow these email domains</span><input class="input" placeholder="e.g. siamsupply.co.th (leave empty to allow any email)" [(ngModel)]="st.allowed_domains"></label>
+        <p class="faint" style="font-size:.8rem">New accounts can see nothing until you approve them here and pick their role. Sign-up link: {{ signup }}</p>
+      }
       <label class="field"><span>Consent text shown on the application form</span><textarea class="input" style="min-height:140px" [(ngModel)]="st.consent_text_raw"></textarea></label>
       <p class="faint" style="font-size:.8rem">Current version: {{ st.consent_version }}. Changing the wording creates a new version; each candidate's record keeps the version they agreed to.</p>
       <div class="row"><button class="btn primary" (click)="saveSettings()">Save settings</button><button class="btn ghost" (click)="retention()">Run retention check now</button></div>
@@ -54,14 +56,31 @@ import { fmtDateTime } from '../core/util';
       <div><button class="btn sm" [disabled]="!r()?.email && !r()?.teams" (click)="send()">Send now</button></div>
     </section>
 
+    @if (online()) {
     <section class="card wide">
-      <div class="card-head"><h2>People with access</h2><span class="spacer"></span>@if (online()) { <span class="hint">New people sign up with the link above; you approve them here.</span> } @else { <button class="btn sm primary" (click)="addDlg().nativeElement.showModal()"><app-icon name="plus" />Add user</button> }</div>
+      <div class="card-head"><h2><app-icon name="users" />Add an HR colleague</h2><span class="hint">Only people added here can create a login</span></div>
+      <form class="row" style="padding:0 20px 16px;align-items:end" (ngSubmit)="invite()" #inv="ngForm">
+        <label class="field" style="flex:1 1 180px"><span>Name</span><input class="input" name="iname" required [(ngModel)]="ni.name"></label>
+        <label class="field" style="flex:1 1 220px"><span>Work email</span><input class="input" name="iemail" type="email" email required [(ngModel)]="ni.email"></label>
+        <label class="field" style="flex:0 1 180px"><span>Access</span><select class="input" name="irole" [(ngModel)]="ni.role"><option value="recruiter">HR staff</option><option value="admin">HR admin (+ settings)</option></select></label>
+        <button class="btn primary" [disabled]="!inv.valid"><app-icon name="plus" />Add</button>
+      </form>
+      @if (invites().length) {
+        <div class="table-wrap"><table class="table"><thead><tr><th>Waiting to set up their login</th><th>Email</th><th>Access</th><th>Added</th><th></th></tr></thead>
+          <tbody>@for (i of invites(); track i.email) { <tr><td><b>{{ i.name }}</b></td><td class="muted">{{ i.email }}</td><td>{{ i.role === 'admin' ? 'HR admin' : 'HR staff' }}</td><td class="muted">{{ dt(i.invited_at) }}</td>
+            <td class="num"><button class="btn sm ghost" (click)="toasts.copy(inviteText(i), 'Message copied')"><app-icon name="copy" />Copy message</button> <button class="btn sm danger" (click)="uninvite(i)">Remove</button></td></tr> }</tbody></table></div>
+      }
+      <p class="faint" style="font-size:.8rem;padding:0 20px 16px">Then send them this link: <b>{{ setupLink }}</b> — they use the same email and choose their own password.</p>
+    </section>
+    }
+    <section class="card wide">
+      <div class="card-head"><h2>{{ online() ? 'HR team' : 'People with access' }}</h2><span class="spacer"></span>@if (online()) { <span class="hint">New people sign up with the link above; you approve them here.</span> } @else { <button class="btn sm primary" (click)="addDlg().nativeElement.showModal()"><app-icon name="plus" />Add user</button> }</div>
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th></th></tr></thead>
         <tbody>@for (u of active(); track u.id) {
           <tr [style.opacity]="u.active ? 1 : .5"><td><b>{{ u.name }}</b></td><td class="muted">{{ u.email }}</td>
             <td><select class="input sm" style="width:auto" [disabled]="u.id === meId()" (change)="setRole(u, $any($event.target).value)">
-              @for (ro of roles; track ro.v) { <option [value]="ro.v" [selected]="ro.v === u.role">{{ ro.l }}</option> }</select></td>
+              @for (ro of (online() ? rolesOnline : roles); track ro.v) { <option [value]="ro.v" [selected]="ro.v === u.role">{{ ro.l }}</option> }</select></td>
             <td class="muted">{{ u.last_login_at ? dt(u.last_login_at) : 'Never' }}</td>
             <td class="num">@if (u.id === meId()) { <span class="faint">You</span> } @else {
               <div class="row" style="justify-content:flex-end">@if (!online()) { <button class="btn sm ghost" (click)="resetPw(u)">Reset password</button> }
@@ -88,11 +107,15 @@ import { fmtDateTime } from '../core/util';
   </dialog>`,
 })
 export class SettingsPage {
-  api = inject(Api); private toasts = inject(Toasts);
+  api = inject(Api);
   users = signal<any[]>([]); digest = signal(''); st: any = null;
   nu: any = { name: '', email: '', role: 'manager', password: '' };
   addDlg = viewChild.required<ElementRef<HTMLDialogElement>>('add');
   roles = [{ v: 'manager', l: 'Hiring manager' }, { v: 'recruiter', l: 'Recruiter' }, { v: 'admin', l: 'Admin' }];
+  rolesOnline = [{ v: 'recruiter', l: 'HR staff' }, { v: 'admin', l: 'HR admin' }, { v: 'manager', l: 'Hiring manager (own jobs only)' }];
+  invites = signal<any[]>([]); ni: any = { name: '', email: '', role: 'recruiter' };
+  setupLink = location.origin + location.pathname + '#/register';
+  toasts = inject(Toasts);
   pending = computed(() => this.users().filter((u) => u.pending));
   active = computed(() => this.users().filter((u) => !u.pending));
   meId = computed(() => this.api.session()?.user?.id);
@@ -105,8 +128,15 @@ export class SettingsPage {
   async load() {
     const [st, users, d] = await Promise.all([this.api.get('/settings'), this.api.get('/users'), this.api.get('/digest')]);
     this.st = st; this.users.set(users); this.digest.set(d.text);
+    if (this.online()) this.invites.set(await this.api.get('/invites'));
   }
   private async refresh() { await this.api.loadSession(); await this.load(); }
+  async invite() {
+    try { await this.api.post('/invites', this.ni); this.toasts.show(`${this.ni.name} added — send them the set-up link`); this.ni = { name: '', email: '', role: 'recruiter' }; this.load(); }
+    catch (e) { this.toasts.error(e); }
+  }
+  async uninvite(i: any) { await this.api.del('/invites/' + encodeURIComponent(i.email)); this.toasts.show('Removed'); this.load(); }
+  inviteText(i: any) { return `Hi ${i.name.split(' ')[0]}, I've added you to our recruitment tracker. Open ${this.setupLink} and set up your login with this email (${i.email}).`; }
   async approve(u: any, role: string) { await this.api.post(`/users/${u.id}/approve`, { role }); this.toasts.show(`${u.name} approved`); this.refresh(); }
   async decline(u: any) { await this.api.post(`/users/${u.id}/decline`); this.toasts.show('Request declined and deleted'); this.refresh(); }
   async saveSettings() {

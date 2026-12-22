@@ -25,7 +25,9 @@ The first person to open it creates the admin account.
    (Alternative: turn off "Confirm email" under Authentication → Providers → Email — every account still needs your approval.)
 5. **GitHub → Settings → Pages**: Source *Deploy from a branch*, branch `gh-pages`, folder `/ (root)`. The workflow in
    `.github/workflows/pages.yml` rebuilds and republishes the site on every push to `main`.
-6. Open the live link, create the admin account, then **Settings → Only allow these email domains** = your company domain.
+6. Open the live link and create the admin account (the first login).
+7. **Adding HR colleagues:** Settings → **Add an HR colleague** (name + email), then send them the set-up link
+   (`…/hiring-desk/#/register`, the app gives you a ready message). Only emails you add can create a login; everyone else is refused by the database.
 
 Note: free Supabase projects pause after a week with no activity; opening the dashboard resumes them. The Pro plan doesn't pause.
 

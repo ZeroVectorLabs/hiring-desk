@@ -29,7 +29,8 @@ const check = <T = any>(r: { data: T; error: any } | any): any => { if (r.error)
 function friendly(m = '') {
   if (/Invalid login credentials/i.test(m)) return 'Email or password is incorrect.';
   if (/Email not confirmed/i.test(m)) return 'Please confirm your email first — check your inbox for the link.';
-  if (/Database error saving new user/i.test(m)) return 'Sign-up is closed, or please use your company email address.';
+  if (/Database error saving new user|not been added/i.test(m)) return 'This email has not been added yet. Ask your HR administrator to add you in Settings → HR team.';
+  if (/already registered/i.test(m)) return 'This email already has a login. Use “Sign in” or “Forgot password”.';
   if (/JWT|not authenticated/i.test(m)) return 'Please sign in';
   return m || 'Something went wrong. Please try again.';
 }
@@ -124,9 +125,9 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     const r = await c.auth.signUp({ email: String(b.email || '').trim().toLowerCase(), password: b.password,
       options: { emailRedirectTo: base(), data: { name: String(b.name || '').trim(), note: b.note || '', company: b.company || '' } } });
     if (r.error) throw new Fail(400, friendly(r.error.message));
-    if (path === '/setup' && !r.data.session) throw new Fail(400, 'Account created. Please confirm your email (check your inbox), then sign in.');
-    if (path === '/register' && r.data.session) await c.auth.signOut(); // pending accounts don't stay signed in
-    return { ok: true };
+    if (!r.data.session) throw new Fail(400, 'Account created. Please confirm your email (check your inbox), then sign in.');
+    await c.rpc('log_event', { p_action: 'auth.login', p_entity: 'user', p_entity_id: r.data.user?.id ?? '' }).then(() => 0, () => 0);
+    return { ok: true, signedIn: true };
   }
   if (method === 'POST' && path === '/forgot') {
     const r = await c.auth.resetPasswordForEmail(String(b.email || '').trim(), { redirectTo: base() + '?reset=1' });
@@ -194,6 +195,9 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
 
   // ---- templates / users / settings ----
   if ((m = path.match(/^\/templates\/(\w+)$/)) && method === 'PUT') { check(await c.from('templates').update({ name: b.name, subject: b.subject, body: b.body }).eq('key', m[1]).select('key').single()); return { ok: true }; }
+  if (method === 'GET' && path === '/invites') return check(await c.from('staff_invites').select('*').is('used_at', null).order('invited_at', { ascending: false }));
+  if (method === 'POST' && path === '/invites') { check(await c.rpc('invite_staff', { p_email: b.email, p_name: b.name, p_role: b.role || 'recruiter' })); return { ok: true }; }
+  if ((m = path.match(/^\/invites\/(.+)$/)) && method === 'DELETE') { check(await c.rpc('remove_invite', { p_email: decodeURIComponent(m[1]) })); return { ok: true }; }
   if (method === 'POST' && path === '/users') throw new Fail(400, `In the online version, people sign up at ${base()}#/register and you approve them under Access requests.`);
   if ((m = path.match(/^\/users\/([0-9a-f-]{36})\/(approve|decline)$/))) {
     check(await (m[2] === 'approve' ? c.rpc('approve_user', { p_id: m[1], p_role: b.role || 'manager' }) : c.rpc('decline_user', { p_id: m[1] }))); return { ok: true };
