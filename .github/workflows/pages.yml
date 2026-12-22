@@ -1,5 +1,5 @@
 # Builds the Angular demo (fictional data, runs fully in the browser) and publishes it to the gh-pages branch.
-name: Publish demo to GitHub Pages
+name: Publish to GitHub Pages
 on:
   push:
     branches: [main]
@@ -19,12 +19,13 @@ jobs:
         working-directory: web
       - run: npx ng build --configuration pages
         working-directory: web
-      - name: Push to gh-pages
+      - name: Push to gh-pages (keeps older files so open pages keep working)
         run: |
-          cd web/dist-pages
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" site || (mkdir site && cd site && git init -q -b gh-pages)
+          cp -r web/dist-pages/. site/
+          cd site
           cp index.html 404.html
           touch .nojekyll
-          git init -q -b gh-pages
           git add -A
-          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Deploy demo ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Deploy ${GITHUB_SHA::7}" || exit 0
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
