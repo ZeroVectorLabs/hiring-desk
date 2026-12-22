@@ -5,13 +5,15 @@ import { Icon } from '../core/icon';
 import { Drawer } from '../core/drawer';
 import { ago, fmtShort, localDate } from '../core/util';
 import { Empty, Person, StageSelect, WaButton } from './common';
+import { UploadCvs } from './upload';
 
 @Component({
   selector: 'app-candidates',
-  imports: [Icon, Person, StageSelect, WaButton, Empty],
+  imports: [Icon, Person, StageSelect, WaButton, Empty, UploadCvs],
   template: `
   <div class="page-head"><div class="grow"><h1>Candidates</h1><p>Everyone who applied, in one list. Click a name for details.</p></div>
-    <span class="faint">{{ list().length }} candidate{{ list().length === 1 ? '' : 's' }}</span></div>
+    <span class="faint">{{ list().length }} candidate{{ list().length === 1 ? '' : 's' }}</span>
+    @if (api.session()?.user?.role !== 'manager') { <app-upload-cvs [presetJob]="f().job" /> }</div>
   <div class="row" style="margin-bottom:14px">
     <label class="search"><app-icon name="search" /><span class="sr-only">Search</span>
       <input class="input" type="search" placeholder="Search by name" [value]="f().q" (input)="onSearch($any($event.target).value)"></label>

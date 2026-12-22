@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Toasts } from '../core/toast';
 import { Icon } from '../core/icon';
@@ -9,7 +10,7 @@ import { StageSelect } from './common';
 
 @Component({
   selector: 'app-candidate-drawer',
-  imports: [FormsModule, Icon, StageSelect],
+  imports: [FormsModule, RouterLink, Icon, StageSelect],
   template: `
   <div class="drawer">
     <div class="drawer-backdrop" (click)="drawer.close()"></div>
@@ -19,22 +20,25 @@ import { StageSelect } from './common';
           <div class="top">
             <div class="avatar">{{ ini(c.full_name) }}</div>
             <div style="min-width:0;flex:1"><h2 style="font-size:1.25rem">{{ c.full_name }}</h2>
-              <div class="muted" style="font-size:.88rem">{{ c.job_title }} · applied {{ date(c.applied_at) }} via {{ c.source }}</div></div>
+              <div class="muted" style="font-size:.88rem">{{ c.job_title }} · {{ c.in_pool || c.consent_version === 'staff-upload' ? 'added' : 'applied' }} {{ date(c.applied_at) }} via {{ c.source }}</div></div>
             <button class="btn ghost icon" aria-label="Close" (click)="drawer.close()"><app-icon name="x" /></button>
           </div>
           <div class="row" style="margin-top:14px">
-            <app-stage-select [c]="c" (changed)="c$.set($event)" />
+            @if (c.in_pool) { <a class="btn sm" routerLink="/pool" (click)="drawer.close()"><app-icon name="layers" />In talent pool</a> }
+            @else { <app-stage-select [c]="c" (changed)="c$.set($event)" /> }
             @if (c.phone) { <a class="btn sm" [href]="'tel:' + c.phone"><app-icon name="phone" />Call</a>
               <a class="btn sm" [href]="wa(c.phone, 'Hi ' + first(c.full_name) + ', ')" target="_blank" rel="noopener noreferrer"><app-icon name="chat" />WhatsApp</a> }
             @if (c.email) { <a class="btn sm" [href]="'mailto:' + c.email"><app-icon name="mail" />Email</a> }
             @if (c.has_cv) { <button class="btn sm primary" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" />CV</button> }
           </div>
+          @if (!c.in_pool) {
           <div class="stepper" aria-hidden="true">
             @for (st of stages(); track st; let i = $index) {
               <button tabindex="-1" [title]="st" [class.done]="i <= stepIdx()" (click)="isStaff() && save({ stage: st }, 'Moved to ' + st)"></button>
             }
           </div>
           <div class="stepper-labels"><span>New</span><span>{{ c.stage === 'New' || c.stage === 'Hired' ? '' : c.stage }}</span><span>Hired</span></div>
+          }
         </div>
 
         <div class="cd-body">
@@ -46,12 +50,18 @@ import { StageSelect } from './common';
           @if (c.cv_scan === 'flagged') { <div class="callout"><app-icon name="alert" /><div>This PDF contains active content (scripts or attachments). Open it with care or ask the candidate for a plain copy.</div></div> }
           @if (c.has_cv && c.cv_scan === 'unscanned') { <div class="callout info"><app-icon name="shield" /><div>{{ api.demo ? 'Demo: no real CV files are stored online.' : 'File type was verified. Antivirus scanning is not set up yet (see README).' }}</div></div> }
 
+          @if (c.fits?.length || c.tags) {
+            <section class="card card-pad"><h3 style="margin-bottom:10px">Talent pool</h3>
+              @if (c.tags) { <p class="muted" style="font-size:.88rem;margin-bottom:8px">Skills / notes: {{ c.tags }}</p> }
+              <div class="row" style="gap:6px"><span class="faint" style="font-size:.8rem">Fits:</span>@for (f of c.fits; track f.job_id) { <span class="chip s-contacted">{{ f.title }}</span> } @empty { <span class="faint">not marked yet</span> }</div>
+            </section>
+          }
           <section class="card card-pad"><h3 style="margin-bottom:12px">Details</h3>
             <dl class="facts">
               <div><dt>Phone / WhatsApp</dt><dd>{{ c.phone || '—' }}</dd></div><div><dt>Email</dt><dd>{{ c.email || '—' }}</dd></div>
               <div><dt>Experience</dt><dd>{{ c.experience || '—' }}</dd></div><div><dt>Expected salary</dt><dd>{{ c.expected_salary ? money(c.expected_salary) + ' / month' : '—' }}</dd></div>
               <div><dt>Earliest start</dt><dd>{{ c.earliest_start ? date(c.earliest_start) : '—' }}</dd></div><div><dt>Source</dt><dd>{{ c.source }}</dd></div>
-              <div><dt>CV file</dt><dd>{{ c.cv_name || '—' }}</dd></div><div><dt>Consent</dt><dd>{{ c.consent_at ? 'Given ' + date(c.consent_at) + ' (v. ' + c.consent_version + ')' : '—' }}</dd></div>
+              <div><dt>CV file</dt><dd>{{ c.cv_name || '—' }}</dd></div><div><dt>Consent</dt><dd>{{ c.consent_version === 'staff-upload' ? (c.consent_basis || 'CV sent by candidate') : c.consent_at ? 'Given ' + date(c.consent_at) + ' (v. ' + c.consent_version + ')' : '—' }}</dd></div>
             </dl>
           </section>
 

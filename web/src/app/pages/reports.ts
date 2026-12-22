@@ -16,7 +16,7 @@ const COLORS: Record<string, string> = { New: 'var(--sky)', Contacted: 'var(--ac
   <div class="bento">
     <div class="card stat"><div class="label">Open jobs</div><div class="value">{{ r.kpis.open_jobs }}</div><div class="sub">Still hiring</div></div>
     <div class="card stat"><div class="label">CVs this week</div><div class="value">{{ r.kpis.cvs_this_week }}</div><div class="sub">{{ r.kpis.cvs_this_month }} this month</div></div>
-    <div class="card stat"><div class="label">Active candidates</div><div class="value">{{ r.kpis.active_candidates }}</div><div class="sub">In progress</div></div>
+    <div class="card stat"><div class="label">Active candidates</div><div class="value">{{ r.kpis.active_candidates }}</div><div class="sub">In progress · {{ r.kpis.pool_size ?? 0 }} in talent pool</div></div>
     <div class="card stat"><div class="label">Avg. time to hire</div><div class="value">{{ r.kpis.avg_time_to_hire !== null ? r.kpis.avg_time_to_hire + 'd' : '—' }}</div><div class="sub">{{ r.kpis.hires_this_year }} hires this year</div></div>
   </div>
   <div class="report-grid">

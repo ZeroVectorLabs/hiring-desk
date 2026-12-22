@@ -44,10 +44,11 @@ async function me(c: SupabaseClient) {
 
 /** Everything the signed-in person may see (the database filters it), in the shape the shared logic expects. */
 async function snapshot(c: SupabaseClient, uid: string, withAudit = false) {
-  const [profiles, jobs, cands, hist, settings, tpl, audit] = await Promise.all([
+  const [profiles, jobs, cands, hist, settings, tpl, audit, fits] = await Promise.all([
     c.from('profiles').select('*'), c.from('jobs').select('*'), c.from('candidates').select('*'),
     c.from('stage_history').select('*'), c.from('settings').select('*'), c.from('templates').select('*'),
     withAudit ? c.from('audit_log').select('*').order('id', { ascending: false }).limit(300) : Promise.resolve({ data: [] as any[], error: null }),
+    c.from('candidate_fits').select('*'),
   ]);
   const st: Record<string, string> = Object.fromEntries(check(settings).map((r: any) => [r.key, r.value]));
   const snap = {
@@ -58,6 +59,7 @@ async function snapshot(c: SupabaseClient, uid: string, withAudit = false) {
     history: check(hist).map((h: any) => ({ candidate_id: h.candidate_id, from_stage: h.from_stage, to_stage: h.to_stage, by: h.changed_by, changed_at: h.changed_at })),
     audit: check(audit as any),
     templates: check(tpl),
+    fits: check(fits),
     settings: { company_name: st['company_name'], retention_months: Number(st['retention_months'] || 12), reminder_time: st['reminder_time'], consent_version: st['consent_version'],
       registration_open: st['registration_open'] === 'true', allowed_domains: st['allowed_domains'] || '', consent_text_raw: st['consent_text'] },
   };
@@ -177,6 +179,28 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     if (p) await c.storage.from('cvs').remove([p]);
     return { ok: true };
   }
+
+  // ---- HR uploads old CVs (talent pool or a job) ----
+  if (method === 'POST' && path === '/candidates/upload') {
+    if (!staff) throw new Fail(403, 'You do not have access to this.');
+    const files = b.getAll('files') as File[]; const meta = JSON.parse(String(b.get('meta') || '[]'));
+    const common = { job_id: String(b.get('job_id') || ''), source: String(b.get('source') || 'Old CV'), consent_basis: String(b.get('consent_basis') || '') };
+    if (!files.length) throw new Fail(400, 'Choose at least one CV.');
+    const added: number[] = []; const failed: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]; const m0 = meta[i] || {};
+      try {
+        const { ext, type } = await sniffCv(file);
+        const cvPath = `pool/${crypto.randomUUID()}.${ext}`;
+        const up = await c.storage.from('cvs').upload(cvPath, file, { contentType: type, upsert: false });
+        if (up.error) throw new Fail(400, 'upload failed');
+        added.push(check(await c.rpc('add_candidate', { p: { ...common, ...m0, cv_path: cvPath, cv_name: file.name.slice(0, 120) } })));
+      } catch (e: any) { failed.push(`${m0.full_name || file.name}: ${e.message}`); }
+    }
+    return { added: added.length, failed };
+  }
+  if ((m = path.match(/^\/candidates\/(\d+)\/fits$/)) && method === 'POST') { check(await c.rpc('set_fits', { p_id: +m[1], p_job_ids: (b.job_ids || []).map(Number) })); await snapshot(c, u.id); return handle('GET', `/candidates/${m[1]}`, q, b); }
+  if ((m = path.match(/^\/candidates\/(\d+)\/move$/)) && method === 'POST') { check(await c.rpc('move_to_job', { p_id: +m[1], p_job_id: +b.job_id })); await snapshot(c, u.id); return handle('GET', `/candidates/${m[1]}`, q, b); }
 
   // ---- jobs ----
   if (method === 'POST' && path === '/jobs') {

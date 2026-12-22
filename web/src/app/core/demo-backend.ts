@@ -6,7 +6,7 @@ import { Observable, delay, of, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { STAGES, ALL_STAGES, CLOSED, localDate, plusDays } from './util';
 
-const KEY = 'hiring-desk-demo-v1';
+const KEY = 'hiring-desk-demo-v2';
 const PW = 'demo-password-2026';
 const SOURCES = ['WhatsApp', 'Email', 'JobsDB', 'LinkedIn', 'Facebook', 'Friend', 'Other'];
 const EXPERIENCE = ['Less than 1 year', '1–3 years', '3–5 years', '5–10 years', '10+ years'];
@@ -29,7 +29,7 @@ const id = (k: string) => (db.seq[k] = (db.seq[k] || 0) + 1);
 
 function seed() {
   const T = localDate();
-  db = { seq: {}, users: [], jobs: [], candidates: [], history: [], audit: [], me: null, templates: [], settings: {
+  db = { seq: {}, users: [], jobs: [], candidates: [], history: [], audit: [], fits: [], me: null, templates: [], settings: {
     company_name: 'Siam Supply Co. (demo)', retention_months: 12, reminder_time: '08:00', consent_version: '2026-12-v1',
     registration_open: true, allowed_domains: '',
     consent_text_raw: 'I agree that {company} may collect, use and store the personal data in this application and my CV for the purpose of recruitment for this and similar positions, for up to {months} months, in line with the Personal Data Protection Act B.E. 2562 (PDPA). I can ask to see, correct or delete my data at any time by contacting the HR team. (Wording to be confirmed by HR/legal.)',
@@ -82,6 +82,15 @@ function seed() {
     c.interviewer = x.who ?? (target >= 3 ? 'Arisa Thongdee' : null);
     c.interview_at = x.iv ? `${plusDays(x.iv, T)}T${10 + x.iv}:00` : null;
   });
+  [['Kannika Phrommin', 'Sales, English, B2B', '3–5 years', [jS]], ['Surasak Thongchai', 'Warehouse, forklift licence', '5–10 years', [jW]], ['Lalita Wongkham', 'Accounting, SAP B1', '1–3 years', [jA]], ['Pornthip Saengdao', 'Customer service, Thai/English', '1–3 years', []]]
+    .forEach(([name, tags, exp, fit]: any, k) => {
+      const t = isoAt(plusDays(-40 - k * 9, T), 10);
+      const c: any = { id: id('c'), job_id: null, full_name: name, email: null, phone: `08${String(20000000 + k * 3571).slice(0, 8)}`, experience: exp, expected_salary: null, earliest_start: null,
+        source: 'Old CV', cv_name: name.replace(' ', '_') + '.pdf', cv_scan: 'unscanned', tags, consent_version: 'staff-upload', consent_basis: 'CV sent by the candidate (Old CV); confirmed by HR on upload', consent_at: t,
+        stage: 'New', next_follow_up: null, interviewer: null, interview_at: null, score: null, notes: '', duplicate_of: null, applied_at: t, updated_at: t, contacted_at: null, hired_at: null, anonymized_at: null };
+      db.candidates.push(c); db.history.push({ candidate_id: c.id, from_stage: null, to_stage: 'New', by: hr, changed_at: t });
+      fit.forEach((j: number) => db.fits.push({ candidate_id: c.id, job_id: j }));
+    });
   const dup: any = { ...db.candidates[0], id: id('c'), job_id: jW, source: 'Email', phone: '0899999999', stage: 'New', duplicate_of: db.candidates[0].id, applied_at: isoAt(T, 8), updated_at: isoAt(T, 8) };
   db.candidates.push(dup); db.history.push({ candidate_id: dup.id, from_stage: null, to_stage: 'New', by: null, changed_at: dup.applied_at });
   db.templates = [
@@ -106,9 +115,11 @@ export const pubSettings = () => {
 };
 const visibleJobs = (u: any) => db.jobs.filter((j: any) => u.role !== 'manager' || j.hiring_manager_id === u.id);
 const jobOf = (c: any) => db.jobs.find((j: any) => j.id === c.job_id);
-function visibleCands(u: any) { const ids = new Set(visibleJobs(u).map((j: any) => j.id)); return db.candidates.filter((c: any) => ids.has(c.job_id)); }
+function visibleCands(u: any) { const ids = new Set(visibleJobs(u).map((j: any) => j.id)); return db.candidates.filter((c: any) => ids.has(c.job_id) || (c.job_id == null && u.role !== 'manager')); }
+const inPipeline = (c: any) => c.job_id != null;
 function shape(c: any, full = false) {
-  const o: any = { ...c, job_title: jobOf(c)?.title, has_cv: !!c.cv_name, anonymized: !!c.anonymized_at };
+  const o: any = { ...c, job_title: jobOf(c)?.title ?? 'Talent pool', in_pool: c.job_id == null, has_cv: !!(c.cv_name || c.cv_path), anonymized: !!c.anonymized_at,
+    fits: (db.fits || []).filter((f: any) => f.candidate_id === c.id).map((f: any) => ({ job_id: f.job_id, title: db.jobs.find((j: any) => j.id === f.job_id)?.title })).filter((f: any) => f.title) };
   if (!full) delete o.notes;
   if (full) {
     o.history = db.history.filter((h: any) => h.candidate_id === c.id).map((h: any) => ({ ...h, by_name: db.users.find((u: any) => u.id === h.by)?.name })).sort((a: any, b: any) => b.changed_at.localeCompare(a.changed_at));
@@ -121,11 +132,12 @@ const pwProblem = (pw: string) => !pw || pw.length < 12 ? 'Password must be at l
 const listJobs = (u: any) => visibleJobs(u).map((j: any) => ({ ...j, manager_name: db.users.find((x: any) => x.id === j.hiring_manager_id)?.name,
   candidates: db.candidates.filter((c: any) => c.job_id === j.id && !c.anonymized_at).length,
   new_count: db.candidates.filter((c: any) => c.job_id === j.id && c.stage === 'New' && !c.anonymized_at).length,
+  pool_fit: (db.fits || []).filter((f: any) => f.job_id === j.id && db.candidates.some((c: any) => c.id === f.candidate_id && c.job_id == null && !c.anonymized_at)).length,
   days_open: daysBetween(j.opened_at, j.closed_at || localDate()) })).sort((a: any, b: any) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.opened_at.localeCompare(a.opened_at));
 
 function todo(u: any) {
   const t = localDate();
-  const act = visibleCands(u).filter((c: any) => !c.anonymized_at && !CLOSED.includes(c.stage));
+  const act = visibleCands(u).filter((c: any) => inPipeline(c) && !c.anonymized_at && !CLOSED.includes(c.stage));
   return {
     date: t,
     overdue: act.filter((c: any) => c.stage !== 'New' && c.next_follow_up && c.next_follow_up < t).sort((a: any, b: any) => a.next_follow_up.localeCompare(b.next_follow_up)).map((c: any) => shape(c)),
@@ -137,7 +149,7 @@ function todo(u: any) {
 
 function reports(u: any) {
   const t = localDate(), week = plusDays(-6, t), month = t.slice(0, 8) + '01';
-  const jobs = listJobs(u), cand = visibleCands(u), local = (iso: string) => localDate(new Date(iso));
+  const jobs = listJobs(u), all = visibleCands(u), cand = all.filter(inPipeline), local = (iso: string) => localDate(new Date(iso));
   const reached = (c: any) => Math.max(-1, ...db.history.filter((h: any) => h.candidate_id === c.id).map((h: any) => STAGES.indexOf(h.to_stage)));
   const tth = cand.filter((c: any) => c.stage === 'Hired' && c.hired_at).map((c: any) => {
     const j = jobOf(c); const first = cand.filter((x: any) => x.job_id === c.job_id).map((x: any) => x.applied_at).sort()[0];
@@ -147,6 +159,7 @@ function reports(u: any) {
     generated_at: now(), date: t,
     kpis: { open_jobs: jobs.filter((j: any) => j.status === 'open').length, active_candidates: cand.filter((c: any) => !CLOSED.includes(c.stage) && !c.anonymized_at).length,
       cvs_this_week: cand.filter((c: any) => local(c.applied_at) >= week).length, cvs_this_month: cand.filter((c: any) => local(c.applied_at) >= month).length,
+      pool_size: all.filter((c: any) => !inPipeline(c) && !c.anonymized_at).length,
       hires_this_year: cand.filter((c: any) => c.hired_at && local(c.hired_at).slice(0, 4) === t.slice(0, 4)).length,
       avg_time_to_hire: tth.length ? Math.round(tth.reduce((a: number, b: any) => a + b.days_from_open, 0) / tth.length) : null },
     pipeline: jobs.filter((j: any) => j.status === 'open' || cand.some((c: any) => c.job_id === j.id)).map((j: any) => {
@@ -237,12 +250,14 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   if (method === 'POST' && path === '/digest/send') throw new Fail(400, 'Email and Teams reminders work in the installed version, not in this demo.');
 
   if (method === 'GET' && path === '/candidates') {
-    let l = visibleCands(u).filter((c: any) => !c.anonymized_at);
-    const st = q.get('stage'), job = q.get('job'), src = q.get('source'), s = (q.get('q') || '').toLowerCase();
+    const pool = q.get('pool') === '1', fit = q.get('fit');
+    let l = visibleCands(u).filter((c: any) => !c.anonymized_at && (pool ? !inPipeline(c) : inPipeline(c)));
+    if (fit) l = l.filter((c: any) => (db.fits || []).some((f: any) => f.candidate_id === c.id && f.job_id === +fit));
+    const st = pool ? null : q.get('stage'), job = q.get('job'), src = q.get('source'), s = (q.get('q') || '').toLowerCase();
     if (job) l = l.filter((c: any) => c.job_id === +job);
     if (st === 'active') l = l.filter((c: any) => !CLOSED.includes(c.stage)); else if (st) l = l.filter((c: any) => c.stage === st);
     if (src) l = l.filter((c: any) => c.source === src);
-    if (s) l = l.filter((c: any) => c.full_name.toLowerCase().includes(s));
+    if (s) l = l.filter((c: any) => (c.full_name + ' ' + (c.tags || '')).toLowerCase().includes(s));
     return l.sort((a: any, b2: any) => b2.applied_at.localeCompare(a.applied_at)).map((c: any) => shape(c));
   }
   let mm = m(/^\/candidates\/(\d+)$/);
@@ -262,6 +277,23 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
     for (const k of allowed) if (k in b) { c[k] = b[k] === '' ? null : b[k]; changed.push(k); }
     c.updated_at = t; audit('candidate.updated', 'candidate', c.id, { fields: changed }); return shape(c, true);
   }
+  if (method === 'POST' && path === '/candidates/upload') {
+    need(staff); const files = b.getAll('files') as File[]; const meta = JSON.parse(String(b.get('meta') || '[]')); let added = 0; const failed: string[] = [];
+    files.forEach((file, i) => {
+      const x = meta[i] || {};
+      if (!/\.(pdf|docx?)$/i.test(file.name)) { failed.push(`${x.full_name || file.name}: not a PDF or Word file`); return; }
+      const t = now(); const jid = +b.get('job_id') || null;
+      const c: any = { id: id('c'), job_id: jid, full_name: x.full_name, email: x.email || null, phone: x.phone || null, experience: x.experience || null, expected_salary: null, earliest_start: null,
+        source: String(b.get('source') || 'Old CV'), cv_name: file.name, cv_scan: 'unscanned', tags: x.tags || null, consent_version: 'staff-upload', consent_basis: String(b.get('consent_basis')), consent_at: t,
+        stage: 'New', next_follow_up: null, interviewer: null, interview_at: null, score: null, notes: '', duplicate_of: null, applied_at: t, updated_at: t, contacted_at: null, hired_at: null, anonymized_at: null };
+      db.candidates.push(c); db.history.push({ candidate_id: c.id, from_stage: null, to_stage: 'New', by: u.id, changed_at: t }); added++;
+    });
+    audit('candidate.added_by_staff', 'candidate', null, { count: added }); return { added, failed };
+  }
+  mm = m(/^\/candidates\/(\d+)\/fits$/);
+  if (mm) { need(staff); const cid = +mm[1]; getCand(u, cid); db.fits = (db.fits || []).filter((f: any) => f.candidate_id !== cid).concat((b.job_ids || []).map((j: number) => ({ candidate_id: cid, job_id: +j }))); return shape(getCand(u, cid), true); }
+  mm = m(/^\/candidates\/(\d+)\/move$/);
+  if (mm) { need(staff); const c = getCand(u, +mm[1]); c.job_id = +b.job_id; c.stage = 'New'; c.updated_at = now(); db.history.push({ candidate_id: c.id, from_stage: 'Talent pool', to_stage: 'New', by: u.id, changed_at: now() }); return shape(c, true); }
   mm = m(/^\/candidates\/(\d+)\/cv$/);
   if (mm) { const c = getCand(u, +mm[1]); audit('candidate.cv_downloaded', 'candidate', c.id); return { __file: true, name: `CV-${c.full_name.replace(/\s+/g, '_')}-DEMO.txt`, type: 'text/plain', body: `DEMO — no real CV is stored in the online demo.\n\nCandidate: ${c.full_name}\nFile they chose: ${c.cv_name}\n\nIn the installed version this button downloads the encrypted CV after an access check.` }; }
   mm = m(/^\/candidates\/(\d+)\/export$/);

@@ -7,6 +7,7 @@ import { LoginPage, RegisterPage, ConnectPage, ResetPage, SetupPage } from './pa
 import { TodayPage } from './pages/today';
 import { CandidatesPage } from './pages/candidates';
 import { JobsPage } from './pages/jobs';
+import { PoolPage } from './pages/pool';
 import { ReportsPage } from './pages/reports';
 import { TemplatesPage } from './pages/templates';
 import { SettingsPage, AuditPage } from './pages/settings';
@@ -41,6 +42,7 @@ export const routes: Routes = [
     children: [
       { path: 'today', title: 'Today · Hiring Desk', component: TodayPage },
       { path: 'candidates', title: 'Candidates · Hiring Desk', component: CandidatesPage },
+      { path: 'pool', title: 'Talent pool · Hiring Desk', data: { roles: ['admin', 'recruiter'] }, component: PoolPage },
       { path: 'jobs', title: 'Jobs · Hiring Desk', component: JobsPage },
       { path: 'reports', title: 'Reports · Hiring Desk', component: ReportsPage },
       { path: 'templates', title: 'Messages · Hiring Desk', data: { roles: ['admin', 'recruiter'] }, component: TemplatesPage },

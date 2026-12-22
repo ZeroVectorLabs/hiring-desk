@@ -14,6 +14,7 @@ interface NavItem { path: string; label: string; icon: string; roles?: string[];
 const NAV: NavItem[] = [
   { path: 'today', label: 'Today', icon: 'today' },
   { path: 'candidates', label: 'Candidates', icon: 'users' },
+  { path: 'pool', label: 'Talent pool', icon: 'layers', roles: ['admin', 'recruiter'] },
   { path: 'jobs', label: 'Jobs', icon: 'brief' },
   { path: 'reports', label: 'Reports', icon: 'chart' },
   { path: 'templates', label: 'Messages', icon: 'mail', roles: ['admin', 'recruiter'] },

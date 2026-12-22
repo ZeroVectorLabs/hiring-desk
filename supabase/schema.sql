@@ -480,3 +480,11 @@ revoke execute on function public.invite_staff(text, text, text) from public, an
 revoke execute on function public.remove_invite(text) from public, anon;
 grant execute on function public.invite_staff(text, text, text) to authenticated;
 grant execute on function public.remove_invite(text) to authenticated;
+
+-- =====================================================================
+-- Talent pool + HR CV upload (applied as migration "talent_pool_and_staff_upload").
+-- Candidates with job_id null are in the talent pool. HR uploads CVs into pool/…,
+-- confirms the candidate sent the CV themselves (consent_basis), marks which jobs a
+-- person fits (candidate_fits) and moves them into a job's pipeline (move_to_job).
+-- See the live project for the full function bodies: add_candidate, set_fits, move_to_job.
+-- =====================================================================

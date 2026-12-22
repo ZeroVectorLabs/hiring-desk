@@ -25,6 +25,7 @@ import { Empty } from './common';
           <div class="row" style="font-size:.86rem">
             <a routerLink="/candidates" [queryParams]="{ job: j.id, stage: '' }"><b>{{ j.candidates }}</b> candidates</a>
             @if (j.new_count) { <span class="chip s-new">{{ j.new_count }} new</span> }
+            @if (j.pool_fit) { <a class="chip s-contacted" routerLink="/pool" [queryParams]="{ fit: j.id }" style="text-decoration:none">{{ j.pool_fit }} in pool fit</a> }
             <span class="faint">Opened {{ date(j.opened_at) }}</span>
           </div>
           @if (j.skills) { <p class="muted" style="font-size:.85rem;white-space:pre-line">{{ j.skills }}</p> }
