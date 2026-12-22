@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Api } from '../core/api';
+import { Confirm } from '../core/confirm';
+import { Toasts as T2 } from '../core/toast';
 import { Icon } from '../core/icon';
 import { Drawer } from '../core/drawer';
 import { ago, fmtShort, localDate } from '../core/util';
@@ -43,7 +45,7 @@ import { UploadCvs } from './upload';
               <td class="hide-sm muted">{{ c.experience }}</td>
               <td class="hide-sm muted">{{ ago(c.applied_at) }}</td>
               <td class="num"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><app-wa [c]="c" />
-                @if (c.has_cv) { <button class="btn sm icon" title="Download CV" aria-label="Download CV" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" /></button> }</div></td>
+                @if (c.has_cv) { <button class="btn sm icon" title="Download CV" aria-label="Download CV" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" /></button> }@if (api.session()?.user?.role !== 'manager') { <button class="btn sm icon danger" title="Delete candidate and CV" [attr.aria-label]="'Delete ' + c.full_name" (click)="del(c)"><app-icon name="trash" /></button> }</div></td>
             </tr>
           }
         </tbody>
@@ -52,6 +54,11 @@ import { UploadCvs } from './upload';
   </section>`,
 })
 export class CandidatesPage {
+  private cf = inject(Confirm); private t2 = inject(T2);
+  async del(c: any) {
+    if (!(await this.cf.ask(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;
+    try { await this.api.del(`/candidates/${c.id}`); this.t2.show('Candidate deleted'); this.api.changed.update((n) => n + 1); } catch (e) { this.t2.error(e); }
+  }
   api = inject(Api); private route = inject(ActivatedRoute); private router = inject(Router); private drawer = inject(Drawer);
   today = localDate(); short = fmtShort; ago = ago;
   jobs = signal<any[]>([]); list = signal<any[]>([]);

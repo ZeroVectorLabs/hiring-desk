@@ -1,8 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { NavigationError, Router, RouterOutlet } from '@angular/router';
 import { ToastHost } from './core/toast';
+import { ConfirmHost } from './core/confirm';
 
-@Component({ selector: 'app-root', imports: [RouterOutlet, ToastHost], template: `<router-outlet /><app-toasts />` })
+@Component({ selector: 'app-root', imports: [RouterOutlet, ToastHost, ConfirmHost], template: `<router-outlet /><app-toasts /><app-confirm />` })
 export class App {
   constructor() {
     // After a new version is published, an open page may ask for screens that no longer exist.

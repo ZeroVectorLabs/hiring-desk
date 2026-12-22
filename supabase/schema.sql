@@ -488,3 +488,7 @@ grant execute on function public.remove_invite(text) to authenticated;
 -- person fits (candidate_fits) and moves them into a job's pipeline (move_to_job).
 -- See the live project for the full function bodies: add_candidate, set_fits, move_to_job.
 -- =====================================================================
+
+-- Delete (applied as migration "delete_candidate_and_job"):
+-- delete_candidate(id) permanently removes a candidate + history + fits, returns the CV path (app deletes the file);
+-- delete_job(id) moves the job's candidates to the talent pool, then deletes the job. Both admin/recruiter only, audited.

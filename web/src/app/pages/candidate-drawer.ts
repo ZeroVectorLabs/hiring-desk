@@ -5,6 +5,7 @@ import { Api } from '../core/api';
 import { Toasts } from '../core/toast';
 import { Icon } from '../core/icon';
 import { Drawer } from '../core/drawer';
+import { Confirm } from '../core/confirm';
 import { fmtDate, fmtDateTime, firstName, initials, money, waLink } from '../core/util';
 import { StageSelect } from './common';
 
@@ -95,10 +96,10 @@ import { StageSelect } from './common';
 
           @if (isStaff()) {
             <section class="card card-pad stack"><h3>Privacy (PDPA)</h3>
-              <p class="muted" style="font-size:.86rem">If the candidate asks to see or delete their data, use these buttons. Erasing removes their personal data and CV permanently and keeps only anonymous numbers for reports.</p>
+              <p class="muted" style="font-size:.86rem">If the candidate asks to see or delete their data, use these buttons. Deleting removes them and their CV permanently.</p>
               <div class="row">
                 <button class="btn sm" (click)="api.download('/candidates/' + c.id + '/export', 'candidate-data.json')"><app-icon name="download" />Export their data</button>
-                <button class="btn sm danger" (click)="eraseDlg().nativeElement.showModal()"><app-icon name="trash" />Erase personal data</button>
+                <button class="btn sm danger" (click)="del()"><app-icon name="trash" />Delete candidate &amp; CV</button>
               </div>
             </section>
           }
@@ -127,7 +128,7 @@ import { StageSelect } from './common';
   </div>`,
 })
 export class CandidateDrawer {
-  api = inject(Api); drawer = inject(Drawer); toasts = inject(Toasts);
+  api = inject(Api); drawer = inject(Drawer); toasts = inject(Toasts); confirm = inject(Confirm);
   candidateId = input.required<number>();
   c$ = signal<any>(null); c = this.c$.asReadonly();
   templates = signal<any[]>([]); tpl = signal<any>(null); tplBody = ''; notes = '';
@@ -153,6 +154,11 @@ export class CandidateDrawer {
   async save(body: any, msg = 'Saved') {
     try { const c = await this.api.patch(`/candidates/${this.c()!.id}`, body); this.c$.set(c); this.toasts.show(msg); this.api.changed.update((n) => n + 1); }
     catch (e) { this.toasts.error(e); }
+  }
+  async del() {
+    const c = this.c()!;
+    if (!(await this.confirm.ask(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;
+    try { await this.api.del(`/candidates/${c.id}`); this.toasts.show('Candidate deleted'); this.api.changed.update((n) => n + 1); this.drawer.close(); } catch (e) { this.toasts.error(e); }
   }
   async doErase() {
     await this.api.post(`/candidates/${this.c()!.id}/erase`, { reason: 'Candidate request' });

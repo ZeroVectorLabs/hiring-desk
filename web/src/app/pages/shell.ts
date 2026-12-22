@@ -92,7 +92,7 @@ export class Shell {
   }
   toggleTheme() {
     const el = document.documentElement;
-    const cur = el.dataset['theme'] || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const cur = el.dataset['theme'] || 'dark';
     el.dataset['theme'] = cur === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('theme', el.dataset['theme']); } catch { /* ignore */ }
   }

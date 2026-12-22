@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Toasts } from '../core/toast';
+import { Confirm } from '../core/confirm';
 import { Icon } from '../core/icon';
 import { applyLink, fmtDate, money } from '../core/util';
 import { Empty } from './common';
@@ -36,7 +37,8 @@ import { Empty } from './common';
           }
           @if (isStaff()) {
             <div class="row"><button class="btn sm" (click)="edit(j)">Edit</button>
-              <button class="btn sm ghost" (click)="setStatus(j, j.status === 'open' ? 'closed' : 'open')">{{ j.status === 'open' ? 'Close job' : 'Reopen' }}</button></div>
+              <button class="btn sm ghost" (click)="setStatus(j, j.status === 'open' ? 'closed' : 'open')">{{ j.status === 'open' ? 'Close job' : 'Reopen' }}</button>
+              <span class="spacer"></span><button class="btn sm ghost danger" (click)="del(j)"><app-icon name="trash" />Delete</button></div>
           }
         </section>
       }
@@ -65,7 +67,7 @@ import { Empty } from './common';
   </dialog>`,
 })
 export class JobsPage {
-  api = inject(Api); toasts = inject(Toasts); private route = inject(ActivatedRoute);
+  api = inject(Api); toasts = inject(Toasts); private route = inject(ActivatedRoute); private confirm = inject(Confirm);
   jobs = signal<any[]>([]); people = signal<any[]>([]);
   dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
   f: any = {};
@@ -88,6 +90,11 @@ export class JobsPage {
       if (id) await this.api.patch(`/jobs/${id}`, body); else await this.api.post('/jobs', body);
       this.toasts.show(id ? 'Job saved' : 'Job opened — share the application link'); this.dlg().nativeElement.close(); this.load();
     } catch (e) { this.toasts.error(e); }
+  }
+  async del(j: any) {
+    const text = j.candidates ? `Its ${j.candidates} candidate${j.candidates === 1 ? '' : 's'} will be kept and moved to the Talent pool. The application link will stop working.` : 'The application link will stop working. This cannot be undone.';
+    if (!(await this.confirm.ask(`Delete the job “${j.title}”?`, text, 'Delete job'))) return;
+    try { const r = await this.api.del(`/jobs/${j.id}`); this.toasts.show(r.moved ? `Job deleted — ${r.moved} moved to the Talent pool` : 'Job deleted'); this.api.changed.update((n) => n + 1); this.load(); } catch (e) { this.toasts.error(e); }
   }
   async setStatus(j: any, status: string) { await this.api.patch(`/jobs/${j.id}`, { status }); this.toasts.show(status === 'open' ? 'Job reopened' : 'Job closed'); this.load(); }
 }

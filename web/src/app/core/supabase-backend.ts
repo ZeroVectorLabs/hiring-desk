@@ -174,6 +174,12 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     if (!staff) throw new Fail(403, 'You do not have access to this.');
     const r = handle('GET', path, q, b); await log('candidate.exported', 'candidate', m[1]); return r;
   }
+  if ((m = path.match(/^\/candidates\/(\d+)$/)) && method === 'DELETE') {
+    const p = check(await c.rpc('delete_candidate', { p_id: +m[1] })) as string | null;
+    if (p) await c.storage.from('cvs').remove([p]);
+    return { ok: true };
+  }
+  if ((m = path.match(/^\/jobs\/(\d+)$/)) && method === 'DELETE') return { moved: check(await c.rpc('delete_job', { p_id: +m[1] })) };
   if ((m = path.match(/^\/candidates\/(\d+)\/erase$/))) {
     const p = check(await c.rpc('erase_candidate', { p_id: +m[1], p_reason: b.reason || 'Candidate request' })) as string | null;
     if (p) await c.storage.from('cvs').remove([p]);
