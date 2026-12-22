@@ -405,3 +405,8 @@ dialog { background: light-dark(white, oklch(16% 0.014 165)); border: 1px solid 
 .sidebar-foot .lang-switch .seg { width: 100%; display: flex; }
 .sidebar-foot .lang-switch .seg button { flex: 1; }
 :lang(th) body, :lang(lo) body { line-height: 1.6; }
+
+/* Logo: person with a tick */
+.brand-mark, .nav .brand-mark { background: #03301D !important; box-shadow: 0 0 0 1px oklch(80% 0.13 165 / .35), 0 0 22px -6px oklch(80% 0.13 165 / .6) !important; padding: 2px; overflow: hidden; }
+.brand-mark { width: 34px !important; height: 34px !important; padding: 0 !important; }
+.brand-mark > svg { width: 100% !important; height: 100% !important; }

@@ -5,7 +5,7 @@ import { Api } from '../core/api';
 import { Icon } from '../core/icon';
 import { LangSwitch } from '../core/i18n';
 
-const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b><span class="spacer"></span><app-lang /></div>`;
+const FRAME_TOP = `<div class="row"><div class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true" width="100%" height="100%"><circle cx="48" cy="31" r="17" fill="#7DFA9E"/><path d="M14 82V74c0-15 12-26 27-26h14c10 0 18 4 23 11L66 86H18a4 4 0 0 1-4-4z" fill="#7DFA9E"/><path d="M51 70l12 12 24-29" fill="none" stroke="#03301D" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 70l12 12 24-29" fill="none" stroke="#F8F6F0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Hiring Desk</b><span class="spacer"></span><app-lang /></div>`;
 
 @Component({
   selector: 'app-login',

@@ -20,7 +20,7 @@ import { LangSwitch } from '../core/i18n';
         <p class="muted">Thank you, {{ f.full_name.split(' ')[0] }}. {{ info().company_name }} has received your application and will contact you if your profile is a match.</p></div>
     } @else {
       <header class="apply-hero">
-        <div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>{{ info().company_name }}</b><span class="spacer"></span><app-lang /></div>
+        <div class="row"><div class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true" width="100%" height="100%"><circle cx="48" cy="31" r="17" fill="#7DFA9E"/><path d="M14 82V74c0-15 12-26 27-26h14c10 0 18 4 23 11L66 86H18a4 4 0 0 1-4-4z" fill="#7DFA9E"/><path d="M51 70l12 12 24-29" fill="none" stroke="#03301D" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 70l12 12 24-29" fill="none" stroke="#F8F6F0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>{{ info().company_name }}</b><span class="spacer"></span><app-lang /></div>
         <h1>{{ job() ? 'Apply for ' + job().title : 'Join our team' }}</h1>
         <p class="muted">It takes about 2 minutes. Fill in your details and attach your CV — no account needed.</p>
       </header>
