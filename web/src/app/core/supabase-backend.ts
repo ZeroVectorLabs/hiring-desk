@@ -29,7 +29,7 @@ const check = <T = any>(r: { data: T; error: any } | any): any => { if (r.error)
 function friendly(m = '') {
   if (/Invalid login credentials/i.test(m)) return 'Email or password is incorrect.';
   if (/Email not confirmed/i.test(m)) return 'Please confirm your email first — check your inbox for the link.';
-  if (/Database error saving new user|not been added/i.test(m)) return 'This email has not been added yet. Ask your HR administrator to add you in Settings → HR team.';
+  if (/Database error saving new user|not been added/i.test(m)) return 'This email has not been added yet. Ask an HR admin to add it (Settings → Add an HR colleague), then try again.';
   if (/already registered/i.test(m)) return 'This email already has a login. Use “Sign in” or “Forgot password”.';
   if (/JWT|not authenticated/i.test(m)) return 'Please sign in';
   return m || 'Something went wrong. Please try again.';
