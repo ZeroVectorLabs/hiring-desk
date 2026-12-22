@@ -2,6 +2,14 @@ import { Routes, CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { Api } from './core/api';
 import { Shell } from './pages/shell';
+import { ApplyPage } from './pages/apply';
+import { LoginPage, RegisterPage, ConnectPage, ResetPage, SetupPage } from './pages/auth';
+import { TodayPage } from './pages/today';
+import { CandidatesPage } from './pages/candidates';
+import { JobsPage } from './pages/jobs';
+import { ReportsPage } from './pages/reports';
+import { TemplatesPage } from './pages/templates';
+import { SettingsPage, AuditPage } from './pages/settings';
 
 const session: CanActivateFn = async (route) => {
   const api = inject(Api), router = inject(Router);
@@ -21,23 +29,23 @@ const guest: CanActivateFn = async () => {
 };
 
 export const routes: Routes = [
-  { path: 'apply', loadComponent: () => import('./pages/apply').then((m) => m.ApplyPage) },
-  { path: 'apply/:slug', loadComponent: () => import('./pages/apply').then((m) => m.ApplyPage) },
-  { path: 'login', canActivate: [guest], loadComponent: () => import('./pages/auth').then((m) => m.LoginPage) },
-  { path: 'register', canActivate: [guest], loadComponent: () => import('./pages/auth').then((m) => m.RegisterPage) },
-  { path: 'connect', loadComponent: () => import('./pages/auth').then((m) => m.ConnectPage) },
-  { path: 'reset', loadComponent: () => import('./pages/auth').then((m) => m.ResetPage) },
-  { path: 'setup', loadComponent: () => import('./pages/auth').then((m) => m.SetupPage) },
+  { path: 'apply', component: ApplyPage },
+  { path: 'apply/:slug', component: ApplyPage },
+  { path: 'login', canActivate: [guest], component: LoginPage },
+  { path: 'register', canActivate: [guest], component: RegisterPage },
+  { path: 'connect', component: ConnectPage },
+  { path: 'reset', component: ResetPage },
+  { path: 'setup', component: SetupPage },
   {
     path: '', component: Shell, canActivate: [session], canActivateChild: [session],
     children: [
-      { path: 'today', title: 'Today · Hiring Desk', loadComponent: () => import('./pages/today').then((m) => m.TodayPage) },
-      { path: 'candidates', title: 'Candidates · Hiring Desk', loadComponent: () => import('./pages/candidates').then((m) => m.CandidatesPage) },
-      { path: 'jobs', title: 'Jobs · Hiring Desk', loadComponent: () => import('./pages/jobs').then((m) => m.JobsPage) },
-      { path: 'reports', title: 'Reports · Hiring Desk', loadComponent: () => import('./pages/reports').then((m) => m.ReportsPage) },
-      { path: 'templates', title: 'Messages · Hiring Desk', data: { roles: ['admin', 'recruiter'] }, loadComponent: () => import('./pages/templates').then((m) => m.TemplatesPage) },
-      { path: 'settings', title: 'Settings · Hiring Desk', data: { roles: ['admin'] }, loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage) },
-      { path: 'audit', title: 'Audit log · Hiring Desk', data: { roles: ['admin'] }, loadComponent: () => import('./pages/settings').then((m) => m.AuditPage) },
+      { path: 'today', title: 'Today · Hiring Desk', component: TodayPage },
+      { path: 'candidates', title: 'Candidates · Hiring Desk', component: CandidatesPage },
+      { path: 'jobs', title: 'Jobs · Hiring Desk', component: JobsPage },
+      { path: 'reports', title: 'Reports · Hiring Desk', component: ReportsPage },
+      { path: 'templates', title: 'Messages · Hiring Desk', data: { roles: ['admin', 'recruiter'] }, component: TemplatesPage },
+      { path: 'settings', title: 'Settings · Hiring Desk', data: { roles: ['admin'] }, component: SettingsPage },
+      { path: 'audit', title: 'Audit log · Hiring Desk', data: { roles: ['admin'] }, component: AuditPage },
       { path: '', pathMatch: 'full', redirectTo: 'today' },
     ],
   },

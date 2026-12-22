@@ -27,7 +27,7 @@ const NAV: NavItem[] = [
   template: `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark"><app-icon name="spark" /></div><div>Hiring Desk<small>{{ s()?.settings?.company_name }}</small></div></div>
+      <div class="brand"><div class="brand-mark"><app-icon name="spark" /></div><div>Hiring Desk</div></div>
       <nav class="nav" aria-label="Main">
         @for (n of main(); track n.path) { <ng-container *ngTemplateOutlet="link; context: { $implicit: n }" /> }
         @if (adminItems().length) { <div class="nav-sep">Admin</div> }
