@@ -21,62 +21,132 @@ const SKILLS = [
   'Project management', 'Team leadership', 'Supervisor', 'Management',
   'English', 'Thai', 'Chinese', 'Mandarin', 'Japanese', 'Korean', 'Lao', 'Burmese', 'Vietnamese', 'TOEIC', 'IELTS',
 ];
-const NOT_NAME = /curriculum|vitae|resume|résumé|profile|contact|objective|summary|personal|information|address|phone|email|mobile|tel\b|education|experience|skills|ประวัติ|ข้อมูล|ที่อยู่/i;
 const BUCKETS: [number, string][] = [[1, 'Less than 1 year'], [3, '1–3 years'], [5, '3–5 years'], [10, '5–10 years'], [Infinity, '10+ years']];
 
-async function textOfPdf(file: File): Promise<string> {
+// Text of the CV plus the font size of each line (the name is usually the biggest text near the top).
+interface CvText { text: string; size: Map<string, number> }
+
+async function textOfPdf(file: File): Promise<CvText> {
   const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', document.baseURI).toString();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-  const lines: string[] = [];
+  const lines: string[] = []; const size = new Map<string, number>();
   for (let p = 1; p <= Math.min(doc.numPages, 4); p++) {
     const content = await (await doc.getPage(p)).getTextContent();
-    let line = ''; let lastY: number | null = null;
+    let line = ''; let lastY: number | null = null; let h = 0;
+    const push = () => { const t = line.replace(/\s+/g, ' ').trim(); if (t) { lines.push(t); if (p === 1) size.set(t, Math.max(size.get(t) ?? 0, h)); } line = ''; h = 0; };
     for (const it of content.items as any[]) {
       const y = Math.round(it.transform?.[5] ?? 0);
-      if (lastY !== null && Math.abs(y - lastY) > 2) { lines.push(line); line = ''; }
+      if (lastY !== null && Math.abs(y - lastY) > 2) push();
       line += (line && !line.endsWith(' ') && !String(it.str).startsWith(' ') ? ' ' : '') + it.str; lastY = y;
-      if (it.hasEOL) { lines.push(line); line = ''; lastY = null; }
+      if (String(it.str).trim()) h = Math.max(h, Math.abs(it.height || it.transform?.[3] || 0));
+      if (it.hasEOL) { push(); lastY = null; }
     }
-    lines.push(line);
+    push();
   }
   await doc.destroy();
-  return lines.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  return { text: lines.join('\n'), size };
 }
 
-async function textOfDocx(file: File): Promise<string> {
+async function textOfDocx(file: File): Promise<CvText> {
   const JSZip = (await import('jszip')).default;
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const xml = await zip.file('word/document.xml')?.async('string');
-  if (!xml) return '';
-  return xml.replace(/<w:tab\/>/g, ' ').replace(/<\/w:p>/g, '\n').replace(/<w:br\/>/g, '\n').replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const size = new Map<string, number>();
+  if (!xml) return { text: '', size };
+  const unesc = (t: string) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+  const lines: string[] = [];
+  for (const para of xml.split(/<\/w:p>/)) {
+    const sz = Math.max(0, ...[...para.matchAll(/<w:sz w:val="(\d+)"/g)].map((m) => +m[1] / 2));
+    const title = /<w:pStyle w:val="(Title|Heading1|Name)"/i.test(para) ? 28 : 0;
+    for (const raw of para.replace(/<w:tab\/>/g, ' ').replace(/<w:br\/>/g, '\n').replace(/<[^>]+>/g, '').split('\n')) {
+      const t = unesc(raw).replace(/\s+/g, ' ').trim();
+      if (!t) continue;
+      lines.push(t); if (lines.length <= 25) size.set(t, Math.max(sz, title));
+    }
+  }
+  return { text: lines.join('\n'), size };
 }
 
 function nameFromFile(n: string) {
-  return n.replace(/\.(pdf|docx?)$/i, '').replace(/[_\-.]+/g, ' ').replace(/\b(cv|resume|curriculum vitae|final|new|updated?|\d{2,})\b/gi, '').replace(/\s+/g, ' ').trim()
+  return n.replace(/\.(pdf|docx?)$/i, '').replace(/[_\-.]+/g, ' ').replace(/\b(cv|resume|curriculum vitae|final|new|updated?|my|the|\d{1,})\b/gi, '').replace(/\s+/g, ' ').trim()
     .replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
-function guessName(lines: string[], fileName: string) {
-  // Explicit "Name: …" first
-  for (const l of lines.slice(0, 40)) {
-    const m = l.match(/^(?:full\s*name|name|ชื่อ(?:-สกุล|\s*นามสกุล)?)\s*[:：]\s*(.{3,60})$/i);
-    if (m) return clean(m[1]);
+// Words that show a line is a heading or a job title, not a person's name.
+const NOT_NAME_WORDS = new Set((
+  'curriculum vitae cv resume résumé biodata profile professional personal summary objective career contact details information info ' +
+  'address phone email mobile tel education experience work employment history skills skill qualifications references reference languages ' +
+  'about me page date birth nationality status gender age interests hobbies certificates certifications achievements projects ' +
+  'manager management executive officer assistant specialist developer engineer accountant accounting coordinator director analyst ' +
+  'consultant designer teacher nurse intern supervisor administrator admin administrative clerk staff representative associate lead leader ' +
+  'head chief ceo cfo coo cto senior junior trainee secretary receptionist cashier driver technician operator worker sales marketing ' +
+  'finance financial hr human resources recruiter recruitment business development customer service support it software web digital ' +
+  'graphic marketing logistics warehouse procurement purchasing quality control production operations project product team general ' +
+  'department company limited ltd co inc university college school bachelor master degree diploma faculty candidate applicant position ' +
+  'applying for job vacancy seeking looking motivated dedicated experienced results driven oriented passionate highly'
+).split(' '));
+const NOT_NAME_THAI_LAO = /ประวัติ|ข้อมูล|ที่อยู่|การศึกษา|ประสบการณ์|ทักษะ|ตำแหน่ง|ผู้จัดการ|เจ้าหน้าที่|พนักงาน|ฝ่าย|บริษัท|มหาวิทยาลัย|ຊີວະປະຫວັດ|ຂໍ້ມູນ|ທີ່ຢູ່|ການສຶກສາ|ປະສົບການ|ທັກສະ|ຕຳແໜ່ງ|ພະນັກງານ|ບໍລິສັດ|ມະຫາວິທະຍາໄລ/;
+const TITLE_PREFIX = /^(?:mr|mrs|ms|miss|mx|dr|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|ທ້າວ|ທ\.|ນາງ|ນ\.|ທ່ານ)\.?\s*/i;
+const NAME_LABEL = /^(?:full\s*name|name(?:\s*[-&/]\s*surname)?|candidate\s*name|ชื่อ(?:\s*[-–]?\s*(?:สกุล|นามสกุล))?|ຊື່(?:\s*[-–]?\s*(?:ແລະ\s*)?ນາມສະກຸນ)?)\s*[:：\-–]\s*(.{2,60})$/i;
+
+function titleCase(s: string) {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s'’-])\p{L}/gu, (m) => m.toUpperCase());
+}
+
+/** How much a piece of text looks like a person's name (−1 = not a name). */
+function nameScore(raw: string): number {
+  const t = raw.replace(TITLE_PREFIX, '').replace(/[,.]+$/, '').trim();
+  if (t.length < 3 || t.length > 45 || /[\d@:/\\|#•·,()]/.test(t)) return -1;
+  if (NOT_NAME_THAI_LAO.test(t)) return -1;
+  const words = t.split(/\s+/);
+  if (!words.every((w) => /^[\p{L}\p{M}'’.-]+$/u.test(w))) return -1;
+  if (words.some((w) => NOT_NAME_WORDS.has(w.toLowerCase().replace(/[.'’]/g, '')))) return -1;
+  const thaiLao = /[\u0E00-\u0EFF]/.test(t);
+  if (thaiLao) return words.length >= 2 && words.length <= 3 ? 2 : -1;
+  if (words.length < 2 || words.length > 4) return -1;
+  // Names are Capitalised or ALL CAPS, not sentences
+  if (!words.every((w) => /^\p{Lu}/u.test(w) || /^(?:de|da|van|von|bin|binti|al|la|le|del)$/i.test(w))) return -1;
+  return 2;
+}
+
+function guessName(lines: string[], size: Map<string, number>, email: string, fileName: string): { name: string; sure: boolean } {
+  const top = lines.slice(0, 30);
+  // 1) An explicit "Name: …" label
+  for (const l of top) {
+    const m = l.match(NAME_LABEL);
+    if (m) { const v = m[1].split(/\s{2,}|\s[|–-]\s/)[0]; if (nameScore(v) > 0) return { name: titleCase(v.replace(TITLE_PREFIX, '')), sure: true }; }
   }
-  // Otherwise the first short line made of 2–4 words, no digits/@
-  for (const l of lines.slice(0, 12)) {
-    const t = l.replace(/^(mr|mrs|ms|miss|นาย|นางสาว|นาง)\.?\s+/i, '').trim();
-    if (t.length < 4 || t.length > 45 || /[\d@:/|]/.test(t) || NOT_NAME.test(t)) continue;
-    const words = t.split(/\s+/);
-    if (words.length >= 2 && words.length <= 4 && words.every((w) => /^[\p{L}'’.-]+$/u.test(w))) return clean(t);
-  }
-  return nameFromFile(fileName);
-  function clean(s: string) {
-    const t = s.replace(/\s+/g, ' ').trim();
-    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase()) : t;
-  }
+  // 2) Score candidate lines (and the parts of lines split by | – ,)
+  const local = email.split('@')[0].toLowerCase().replace(/[^a-z]/g, ' ').split(' ').filter((w) => w.length >= 3);
+  const maxSize = Math.max(0, ...top.map((l) => size.get(l) ?? 0));
+  const fileWords = nameFromFile(fileName).toLowerCase().split(' ').filter((w) => w.length >= 3);
+  let best = { name: '', score: 0 };
+  top.forEach((line, i) => {
+    const parts = [line, ...line.split(/\s+[|–—-]\s+|\s{3,}|\s*[|•·]\s*/).map((p) => p.trim())];
+    const prefixed = TITLE_PREFIX.test(line);
+    for (const part of new Set(parts)) {
+      let sc = nameScore(part);
+      if (sc < 0) continue;
+      sc += Math.max(0, 3 - i * 0.25);                                  // near the top
+      const sz = size.get(line) ?? 0;
+      if (maxSize > 0 && sz >= maxSize - 0.5) sc += 4;                  // biggest text on the page
+      else if (maxSize > 0 && sz >= maxSize * 0.8) sc += 1.5;
+      const lw = part.toLowerCase();
+      if (local.some((w) => lw.includes(w))) sc += 4;                   // matches the email address
+      if (fileWords.some((w) => lw.includes(w))) sc += 3;               // matches the file name
+      if (prefixed) sc += 3;                                            // Mr / นาย / ທ້າວ …
+      if (part === part.toUpperCase() && /[A-Z]/.test(part)) sc += 0.5;
+      if (sc > best.score) best = { name: part, score: sc };
+    }
+  });
+  if (best.name && best.score >= 4) return { name: titleCase(best.name.replace(TITLE_PREFIX, '')), sure: true };
+  // 3) Build it from the email address, e.g. somchai.kaewmanee@… → Somchai Kaewmanee
+  const parts = email.split('@')[0].split(/[._-]+/).filter((w) => /^[a-z]{3,}$/i.test(w));
+  if (parts.length >= 2) return { name: titleCase(parts.slice(0, 3).join(' ').toUpperCase()), sure: false };
+  // 4) Fall back to the file name
+  return { name: nameFromFile(fileName), sure: false };
 }
 
 function guessExperience(text: string): string {
@@ -99,16 +169,17 @@ function guessExperience(text: string): string {
   return BUCKETS.find(([max]) => years < max)![1];
 }
 
-export function extractFromText(text: string, fileName: string): CvGuess {
+export function extractFromText(text: string, fileName: string, size = new Map<string, number>()): CvGuess {
   const lines = text.split('\n');
   const found: string[] = [];
   const email = (text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? '').toLowerCase();
   if (email) found.push('email');
-  const phoneRaw = text.match(/(?:\+?66[\s-]?|0)[689]\d(?:[\s-]?\d){7}|(?:\+?66[\s-]?|0)[2-7](?:[\s-]?\d){7}|\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11}/)?.[0] ?? '';
-  const phone = phoneRaw.replace(/[^\d+]/g, '').replace(/^\+?66/, '0');
+  const phoneRaw = text.match(/(?:\+?856[\s-]?|\b0)20(?:[\s-]?\d){8}\b|(?:\+?856[\s-]?|\b0)21(?:[\s-]?\d){6}\b/)?.[0] ?? text.match(/(?:\+?66[\s-]?|0)[689]\d(?:[\s-]?\d){7}|(?:\+?66[\s-]?|0)[2-7](?:[\s-]?\d){7}|\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11}/)?.[0] ?? '';
+  const phone = phoneRaw.replace(/[^\d+]/g, '').replace(/^\+?66/, '0').replace(/^\+?856/, '0');
   if (phone) found.push('phone');
-  const name = guessName(lines, fileName);
-  if (name && name !== nameFromFile(fileName)) found.push('name');
+  const g = guessName(lines, size, email, fileName);
+  const name = g.name;
+  if (g.sure) found.push('name');
   const experience = guessExperience(text);
   if (experience) found.push('experience');
   const lower = ' ' + text.toLowerCase().replace(/\s+/g, ' ') + ' ';
@@ -126,7 +197,7 @@ export async function extractCv(file: File): Promise<CvGuess> {
   const empty: CvGuess = { full_name: nameFromFile(file.name), email: '', phone: '', experience: '', tags: '', expected_salary: '', found: [], readable: false };
   try {
     const ext = file.name.split('.').pop()?.toLowerCase();
-    const text = ext === 'pdf' ? await textOfPdf(file) : ext === 'docx' ? await textOfDocx(file) : '';
-    return text ? extractFromText(text, file.name) : empty;
+    const r = ext === 'pdf' ? await textOfPdf(file) : ext === 'docx' ? await textOfDocx(file) : null;
+    return r?.text ? extractFromText(r.text, file.name, r.size) : empty;
   } catch { return empty; }
 }

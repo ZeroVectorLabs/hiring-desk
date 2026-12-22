@@ -1,3 +1,4 @@
+import { currentLocale } from '../core/i18n';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
@@ -110,7 +111,7 @@ export class TodayPage {
   s = this.api.session;
   t = signal<any>(null); jobs = signal<any[]>([]); active = signal<any[]>([]); slug = signal('');
   ago = ago; short = fmtShort; dt = fmtDateTime; stageClass = stageClass;
-  dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  dateLabel = new Date().toLocaleDateString(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
   greet = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   firstName = computed(() => this.s()?.user?.name.split(' ')[0]);
   isStaff = computed(() => this.s()?.user?.role !== 'manager');

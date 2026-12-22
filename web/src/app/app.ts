@@ -2,10 +2,12 @@ import { Component, inject } from '@angular/core';
 import { NavigationError, Router, RouterOutlet } from '@angular/router';
 import { ToastHost } from './core/toast';
 import { ConfirmHost } from './core/confirm';
+import { I18n } from './core/i18n';
 
 @Component({ selector: 'app-root', imports: [RouterOutlet, ToastHost, ConfirmHost], template: `<router-outlet /><app-toasts /><app-confirm />` })
 export class App {
   constructor() {
+    inject(I18n).start();
     // After a new version is published, an open page may ask for screens that no longer exist.
     // Reload once to pick up the new version instead of silently staying on the same page.
     inject(Router).events.subscribe((e) => {

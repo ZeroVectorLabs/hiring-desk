@@ -4,11 +4,12 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Api } from '../core/api';
 import { Icon } from '../core/icon';
+import { LangSwitch } from '../core/i18n';
 
 /** Public application form. Candidates can only submit; nothing is ever read back. */
 @Component({
   selector: 'app-apply',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, LangSwitch],
   host: { class: 'apply-page', style: 'display:block;min-height:100dvh' },
   template: `
   <main class="apply-wrap">
@@ -19,7 +20,7 @@ import { Icon } from '../core/icon';
         <p class="muted">Thank you, {{ f.full_name.split(' ')[0] }}. {{ info().company_name }} has received your application and will contact you if your profile is a match.</p></div>
     } @else {
       <header class="apply-hero">
-        <div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>{{ info().company_name }}</b></div>
+        <div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>{{ info().company_name }}</b><span class="spacer"></span><app-lang /></div>
         <h1>{{ job() ? 'Apply for ' + job().title : 'Join our team' }}</h1>
         <p class="muted">It takes about 2 minutes. Fill in your details and attach your CV — no account needed.</p>
       </header>

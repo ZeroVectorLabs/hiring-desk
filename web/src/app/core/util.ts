@@ -1,3 +1,4 @@
+import { currentLocale } from './i18n';
 export const STAGES = ['New', 'Contacted', 'Interview scheduled', 'Interviewed', 'Offer sent', 'Hired'];
 export const EXIT_STAGES = ['Rejected', 'Withdrawn'];
 export const ALL_STAGES = [...STAGES, ...EXIT_STAGES];
@@ -6,9 +7,9 @@ export const CLOSED = ['Hired', 'Rejected', 'Withdrawn'];
 export const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 export const stageClass = (s = '') => 's-' + s.toLowerCase().replace(/\s+/g, '-');
 const asDate = (d: string) => new Date(d.length === 10 ? d + 'T00:00:00' : d);
-export const fmtDate = (d?: string | null) => d ? asDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-export const fmtShort = (d?: string | null) => d ? asDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—';
-export const fmtDateTime = (d?: string | null) => d ? asDate(d.length === 10 ? d + 'T09:00' : d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+export const fmtDate = (d?: string | null) => d ? asDate(d).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+export const fmtShort = (d?: string | null) => d ? asDate(d).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' }) : '—';
+export const fmtDateTime = (d?: string | null) => d ? asDate(d.length === 10 ? d + 'T09:00' : d).toLocaleString(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 export const money = (n?: number | null) => n || n === 0 ? '฿' + Number(n).toLocaleString('en-US') : '—';
 export function ago(iso: string) {
   const s = (Date.now() - +new Date(iso)) / 1000;

@@ -1,3 +1,5 @@
+import { Component } from '@angular/core';
+@Component({ selector: 'app-blank', template: '' }) class Blank {}
 import { Routes, CanActivateFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
 import { Api } from './core/api';
@@ -35,6 +37,7 @@ export const routes: Routes = [
   { path: 'login', canActivate: [guest], component: LoginPage },
   { path: 'register', canActivate: [guest], component: RegisterPage },
   { path: 'connect', component: ConnectPage },
+  { path: '_', component: Blank },
   { path: 'reset', component: ResetPage },
   { path: 'setup', component: SetupPage },
   {

@@ -3,12 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Icon } from '../core/icon';
+import { LangSwitch } from '../core/i18n';
 
-const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b></div>`;
+const FRAME_TOP = `<div class="row"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b><span class="spacer"></span><app-lang /></div>`;
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, LangSwitch],
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}
@@ -50,7 +51,7 @@ export class LoginPage {
 
 @Component({
   selector: 'app-register',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, LangSwitch],
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}
@@ -108,7 +109,7 @@ export class RegisterPage {
 
 @Component({
   selector: 'app-setup',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, LangSwitch],
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}
@@ -135,7 +136,7 @@ export class SetupPage {
 
 @Component({
   selector: 'app-reset',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, LangSwitch],
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}
@@ -165,7 +166,7 @@ export class ResetPage {
 
 @Component({
   selector: 'app-connect',
-  imports: [Icon],
+  imports: [Icon, LangSwitch],
   template: `
   <div class="auth"><div class="card">
     ${FRAME_TOP}

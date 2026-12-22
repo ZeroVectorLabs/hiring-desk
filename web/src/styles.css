@@ -12,7 +12,7 @@
   /* Jade theme: dark by default (light available via the Theme button). */
   :root {
     color-scheme: dark;
-    --font: "Inter var", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif;
+    --font: "Inter var", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Noto Sans Lao", "Leelawadee UI", "Lao Sangam MN", "Phetsarath OT", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
 
     --bg: light-dark(oklch(98% 0.006 165), oklch(12.5% 0.008 165));
@@ -398,3 +398,10 @@ h1 { font-weight: 600; letter-spacing: -0.03em; }
 dialog { background: light-dark(white, oklch(16% 0.014 165)); border: 1px solid var(--line); }
 .toast { background: var(--accent); color: var(--on-accent); }
 .demo-bar { background: var(--accent-soft); border-color: oklch(80% 0.13 165 / .3); }
+
+.lang-switch .seg { padding: 2px; }
+.lang-switch .seg button { padding: 4px 9px; font-size: .78rem; }
+.sidebar-foot .lang-switch { display: block; }
+.sidebar-foot .lang-switch .seg { width: 100%; display: flex; }
+.sidebar-foot .lang-switch .seg button { flex: 1; }
+:lang(th) body, :lang(lo) body { line-height: 1.6; }

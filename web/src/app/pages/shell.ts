@@ -8,6 +8,7 @@ import { Toasts } from '../core/toast';
 import { initials } from '../core/util';
 import { resetDemo } from '../core/demo-backend';
 import { CandidateDrawer } from './candidate-drawer';
+import { I18n, LangSwitch } from '../core/i18n';
 
 
 interface NavItem { path: string; label: string; icon: string; roles?: string[]; admin?: boolean }
@@ -24,7 +25,7 @@ const NAV: NavItem[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, CandidateDrawer],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, CandidateDrawer, LangSwitch],
   template: `
   <div class="shell">
     <aside class="sidebar">
@@ -35,6 +36,7 @@ const NAV: NavItem[] = [
         @for (n of adminItems(); track n.path) { <ng-container *ngTemplateOutlet="link; context: { $implicit: n }" /> }
       </nav>
       <div class="sidebar-foot">
+        <app-lang />
         <div class="row" style="gap:6px">
           <button class="btn ghost sm" (click)="toggleTheme()"><app-icon name="moon" />Theme</button>
           <button class="btn ghost sm" (click)="logout()"><app-icon name="logout" />Sign out</button>
@@ -45,7 +47,7 @@ const NAV: NavItem[] = [
     </aside>
 
     <main class="main">
-      <div class="mobile-top"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b><span class="spacer"></span>
+      <div class="mobile-top"><div class="brand-mark"><app-icon name="spark" /></div><b>Hiring Desk</b><span class="spacer"></span><app-lang />
         <button class="btn ghost sm icon" (click)="toggleTheme()" aria-label="Theme"><app-icon name="moon" /></button>
         <button class="btn ghost sm icon" (click)="logout()" aria-label="Sign out"><app-icon name="logout" /></button></div>
       @if (api.demo) {
@@ -77,7 +79,7 @@ const NAV: NavItem[] = [
   `,
 })
 export class Shell {
-  api = inject(Api); drawer = inject(Drawer); private router = inject(Router); private toasts = inject(Toasts);
+  api = inject(Api); drawer = inject(Drawer); i18n = inject(I18n); private router = inject(Router); private toasts = inject(Toasts);
   s = this.api.session; initials = initials;
   badge = signal(0);
   items = computed(() => NAV.filter((n) => !n.roles || n.roles.includes(this.s()?.user?.role ?? '')));
