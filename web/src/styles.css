@@ -410,3 +410,52 @@ dialog { background: light-dark(white, oklch(16% 0.014 165)); border: 1px solid 
 .brand-mark, .nav .brand-mark { background: #03301D !important; box-shadow: 0 0 0 1px oklch(80% 0.13 165 / .35), 0 0 22px -6px oklch(80% 0.13 165 / .6) !important; padding: 2px; overflow: hidden; }
 .brand-mark { width: 34px !important; height: 34px !important; padding: 0 !important; }
 .brand-mark > svg { width: 100% !important; height: 100% !important; }
+
+/* ---------- Phone fit ---------- */
+html, body { max-width: 100%; overflow-x: hidden; }
+.main, .main > *, .card, .stack > *, .grid > *, .today-grid > *, .report-grid > * { min-width: 0; }
+.more-btn { display: grid; justify-items: center; gap: 2px; padding: 7px 0; font: inherit; font-size: .68rem; font-weight: 600; color: var(--text-3); background: none; border: 0; border-radius: 14px; cursor: pointer; }
+.more-btn svg { width: 21px; height: 21px; }
+.more-btn.on { color: var(--accent); background: var(--accent-soft); }
+.more-backdrop { position: fixed; inset: 0; z-index: 28; background: oklch(0% 0 0 / .45); }
+.more-sheet { position: fixed; z-index: 29; left: 10px; right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 8px; display: grid; gap: 2px; }
+.more-sheet a, .more-sheet button { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 12px; color: var(--text); background: none; border: 0; font: inherit; font-weight: 550; text-align: left; cursor: pointer; }
+.more-sheet a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.more-sheet a:hover { text-decoration: none; background: var(--surface-2, oklch(100% 0 0 / .04)); }
+.more-sheet svg { width: 20px; height: 20px; }
+.more-sheet hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.more-user { padding: 8px 14px 6px; font-size: .8rem; color: var(--text-3); }
+@media (min-width: 881px) { .more-sheet, .more-backdrop { display: none; } }
+
+@media (max-width: 880px) {
+  .bottom-nav { grid-template-columns: repeat(5, 1fr) !important; }
+  .main { padding: 14px 14px 110px !important; }
+  .mobile-top { gap: 10px; }
+  h1, .page-head h1 { font-size: 1.55rem !important; line-height: 1.2; }
+  /* Wide tables scroll inside their card instead of stretching the page */
+  .table:not(.responsive) { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; max-width: 100%; }
+  .card { overflow-wrap: anywhere; }
+  .card-head, .section-head { flex-wrap: wrap; gap: 4px 10px; }
+  .funnel .r { grid-template-columns: 92px 1fr 30px !important; font-size: .85rem; }
+  /* Forms: one field per line, no zoom on iPhone */
+  .grid2, .form-grid, .fields { grid-template-columns: 1fr !important; }
+  input, select, textarea { font-size: 16px !important; max-width: 100%; }
+  dialog, .dialog, .modal { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; margin: auto; }
+  .drawer { width: 100vw !important; max-width: 100vw !important; }
+  /* Candidate rows: name + quick buttons on one line, step + follow-up below */
+  .cand-table tr { grid-template-columns: 1fr auto !important; align-items: center; }
+  .cand-table td[data-span] { grid-column: auto !important; min-width: 0; }
+  .cand-table td.num { grid-column: 2; grid-row: 1; }
+  .cand-table td.num .btn { padding: 6px; }
+  .filters, .toolbar { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .filters > :first-child, .toolbar > :first-child { grid-column: 1 / -1; }
+  .filters select, .toolbar select { width: 100%; }
+}
+@media (max-width: 380px) {
+  .mobile-top b { display: none; }
+  .bento { grid-template-columns: 1fr 1fr; gap: 10px; }
+}
+.more-sheet { background: light-dark(#ffffff, #0c1f18) !important; backdrop-filter: none; }
+.more-backdrop { background: oklch(0% 0 0 / .6); }

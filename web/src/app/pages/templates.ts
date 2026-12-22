@@ -9,7 +9,7 @@ import { Toasts } from '../core/toast';
   template: `
   <div class="page-head"><div class="grow"><h1>Message templates</h1>
     <p>Ready-made messages you can send from a candidate’s page. Placeholders: {{ placeholders }}</p></div></div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:16px">
     @for (t of list(); track t.key) {
       <section class="card card-pad stack">
         <label class="field"><span>Name</span><input class="input" [(ngModel)]="t.name"></label>

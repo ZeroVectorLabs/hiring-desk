@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Drawer } from '../core/drawer';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { Api } from '../core/api';
 import { Icon } from '../core/icon';
@@ -47,9 +47,7 @@ const NAV: NavItem[] = [
     </aside>
 
     <main class="main">
-      <div class="mobile-top"><div class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true" width="100%" height="100%"><circle cx="48" cy="31" r="17" fill="#7DFA9E"/><path d="M14 82V74c0-15 12-26 27-26h14c10 0 18 4 23 11L66 86H18a4 4 0 0 1-4-4z" fill="#7DFA9E"/><path d="M51 70l12 12 24-29" fill="none" stroke="#03301D" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 70l12 12 24-29" fill="none" stroke="#F8F6F0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Hiring Desk</b><span class="spacer"></span><app-lang />
-        <button class="btn ghost sm icon" (click)="toggleTheme()" aria-label="Theme"><app-icon name="moon" /></button>
-        <button class="btn ghost sm icon" (click)="logout()" aria-label="Sign out"><app-icon name="logout" /></button></div>
+      <div class="mobile-top"><div class="brand-mark"><svg viewBox="0 0 100 100" aria-hidden="true" width="100%" height="100%"><circle cx="48" cy="31" r="17" fill="#7DFA9E"/><path d="M14 82V74c0-15 12-26 27-26h14c10 0 18 4 23 11L66 86H18a4 4 0 0 1-4-4z" fill="#7DFA9E"/><path d="M51 70l12 12 24-29" fill="none" stroke="#03301D" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 70l12 12 24-29" fill="none" stroke="#F8F6F0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Hiring Desk</b><span class="spacer"></span><app-lang /></div>
       @if (api.demo) {
         <div class="demo-bar no-print"><app-icon name="alert" /><span><b>Online demo.</b> Fictional data, saved only in this browser. Nothing is sent anywhere.</span>
           <span class="spacer"></span><button class="btn sm" (click)="reset()"><app-icon name="refresh" />Reset demo</button></div>
@@ -58,13 +56,28 @@ const NAV: NavItem[] = [
     </main>
 
     <nav class="bottom-nav" aria-label="Main">
-      @for (n of items().slice(0, 5); track n.path) {
-        <a [routerLink]="'/' + n.path" routerLinkActive #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
+      @for (n of items().slice(0, 4); track n.path) {
+        <a [routerLink]="'/' + n.path" routerLinkActive #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null" (click)="more.set(false)">
           <app-icon [name]="n.icon" />{{ n.label }}
           @if (n.path === 'today' && badge()) { <span class="count">{{ badge() }}</span> }
         </a>
       }
+      <button type="button" class="more-btn" [attr.aria-expanded]="more()" (click)="more.set(!more())" [class.on]="more() || moreActive()">
+        <app-icon name="menu" />More
+      </button>
     </nav>
+    @if (more()) {
+      <div class="more-backdrop" (click)="more.set(false)"></div>
+      <div class="more-sheet" role="menu">
+        @for (n of items().slice(4); track n.path) {
+          <a [routerLink]="'/' + n.path" routerLinkActive #rl2="routerLinkActive" [attr.aria-current]="rl2.isActive ? 'page' : null" (click)="more.set(false)"><app-icon [name]="n.icon" />{{ n.label }}</a>
+        }
+        <hr />
+        <button type="button" (click)="toggleTheme()"><app-icon name="moon" />Theme</button>
+        <button type="button" (click)="more.set(false); logout()"><app-icon name="logout" />Sign out</button>
+        <div class="more-user"><b>{{ s()?.user?.name }}</b> · <span>{{ s()?.user?.role === 'manager' ? 'Hiring manager' : s()?.user?.role }}</span></div>
+      </div>
+    }
   </div>
 
   <ng-template #link let-n>
@@ -82,6 +95,10 @@ export class Shell {
   api = inject(Api); drawer = inject(Drawer); i18n = inject(I18n); private router = inject(Router); private toasts = inject(Toasts);
   s = this.api.session; initials = initials;
   badge = signal(0);
+  more = signal(false);
+  url = signal(location.hash);
+  private _u = inject(Router).events.subscribe((e) => { if (e instanceof NavigationEnd) { this.url.set(e.urlAfterRedirects); this.more.set(false); } });
+  moreActive = computed(() => { this.url(); return this.items().slice(4).some((n) => this.url().replace(/^#/, '').startsWith('/' + n.path)); });
   items = computed(() => NAV.filter((n) => !n.roles || n.roles.includes(this.s()?.user?.role ?? '')));
   main = computed(() => this.items().filter((n) => !n.admin));
   adminItems = computed(() => this.items().filter((n) => n.admin));

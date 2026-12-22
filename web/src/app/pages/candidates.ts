@@ -29,7 +29,7 @@ import { UploadCvs } from './upload';
   </div>
   <section class="card">
     @if (list().length) {
-      <div class="table-wrap"><table class="table responsive">
+      <div class="table-wrap"><table class="table responsive cand-table">
         <thead><tr><th>Candidate</th><th>Step</th><th>Follow-up</th><th class="hide-sm">Source</th><th class="hide-sm">Experience</th><th class="hide-sm">Applied</th><th class="num"></th></tr></thead>
         <tbody>
           @for (c of list(); track c.id) {
