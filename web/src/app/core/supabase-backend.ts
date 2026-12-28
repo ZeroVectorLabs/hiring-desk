@@ -154,7 +154,7 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     const id = +m[1];
     if (method === 'GET') { const r = handle('GET', path, q, b); await log('candidate.viewed', 'candidate', id); return r; }
     if (method === 'PATCH') {
-      const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
+      const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
       const patch: any = {}; for (const k of allowed) if (k in b) patch[k] = b[k] === '' ? null : b[k];
       if ('notes' in patch && patch.notes === null) patch.notes = '';
       check(await c.from('candidates').update(patch).eq('id', id).select('id').single());
@@ -166,7 +166,7 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     if (!cand?.cv_path) throw new Fail(404, 'No CV on file');
     const dl = await c.storage.from('cvs').download(cand.cv_path);
     if (dl.error) throw new Fail(403, 'Could not open this CV.');
-    await log('candidate.cv_downloaded', 'candidate', cand.id);
+    await log(q.get('view') ? 'candidate.cv_viewed' : 'candidate.cv_downloaded', 'candidate', cand.id);
     const ext = cand.cv_path.split('.').pop();
     return { __file: true, blob: dl.data, name: `CV-${cand.full_name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_')}.${ext}` };
   }
@@ -206,6 +206,7 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     return { added: added.length, failed };
   }
   if ((m = path.match(/^\/candidates\/(\d+)\/fits$/)) && method === 'POST') { check(await c.rpc('set_fits', { p_id: +m[1], p_job_ids: (b.job_ids || []).map(Number) })); await snapshot(c, u.id); return handle('GET', `/candidates/${m[1]}`, q, b); }
+  if ((m = path.match(/^\/candidates\/(\d+)\/pool$/)) && method === 'POST') { check(await c.rpc('move_to_pool', { p_id: +m[1] })); await snapshot(c, u.id); return handle('GET', `/candidates/${m[1]}`, q, b); }
   if ((m = path.match(/^\/candidates\/(\d+)\/move$/)) && method === 'POST') { check(await c.rpc('move_to_job', { p_id: +m[1], p_job_id: +b.job_id })); await snapshot(c, u.id); return handle('GET', `/candidates/${m[1]}`, q, b); }
 
   // ---- jobs ----
@@ -214,12 +215,12 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     let slug = String(b.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'job'; const s0 = slug; let i = 1;
     const { data: all } = await c.from('jobs').select('slug');
     while ((all || []).some((j: any) => j.slug === slug)) slug = `${s0}-${++i}`;
-    const row = check(await c.from('jobs').insert({ title: b.title.trim(), slug, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: b.hiring_manager_id || null }).select('id, slug').single());
+    const row = check(await c.from('jobs').insert({ title: b.title.trim(), slug, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: b.hiring_manager_id || null, target_days: Math.min(365, Math.max(1, +b.target_days || 30)) }).select('id, slug').single());
     return row;
   }
   if ((m = path.match(/^\/jobs\/(\d+)$/)) && method === 'PATCH') {
     const patch = 'status' in b ? { status: b.status, closed_at: b.status === 'open' ? null : new Date().toISOString().slice(0, 10) }
-      : { title: b.title, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: b.hiring_manager_id || null };
+      : { title: b.title, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: b.hiring_manager_id || null, target_days: Math.min(365, Math.max(1, +b.target_days || 30)) };
     check(await c.from('jobs').update(patch).eq('id', +m[1]).select('id').single()); return { ok: true };
   }
 

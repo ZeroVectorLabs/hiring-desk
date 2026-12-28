@@ -6,7 +6,8 @@ import { Toasts } from '../core/toast';
 import { Icon } from '../core/icon';
 import { Drawer } from '../core/drawer';
 import { Confirm } from '../core/confirm';
-import { fmtDate, fmtDateTime, firstName, initials, money, waLink } from '../core/util';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { fmtDate, fmtDateTime, firstName, initials, money, waLink, icsEvent, downloadIcs } from '../core/util';
 import { StageSelect } from './common';
 
 @Component({
@@ -30,7 +31,9 @@ import { StageSelect } from './common';
             @if (c.phone) { <a class="btn sm" [href]="'tel:' + c.phone"><app-icon name="phone" />Call</a>
               <a class="btn sm" [href]="wa(c.phone, 'Hi ' + first(c.full_name) + ', ')" target="_blank" rel="noopener noreferrer"><app-icon name="chat" />WhatsApp</a> }
             @if (c.email) { <a class="btn sm" [href]="'mailto:' + c.email"><app-icon name="mail" />Email</a> }
-            @if (c.has_cv) { <button class="btn sm primary" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="file" />CV</button> }
+            @if (c.has_cv) { <button class="btn sm primary" (click)="viewCv()" [attr.aria-pressed]="!!cv()"><app-icon name="file" />{{ cv() ? 'Hide CV' : 'View CV' }}</button>
+              <button class="btn sm icon" title="Download CV" aria-label="Download CV" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="download" /></button> }
+            @if (!c.in_pool && isStaff()) { <button class="btn sm ghost" title="Take them out of this job and keep their CV in the Talent pool" (click)="keepForLater()"><app-icon name="layers" />Keep for later jobs</button> }
           </div>
           @if (!c.in_pool) {
           <div class="stepper" aria-hidden="true">
@@ -43,6 +46,20 @@ import { StageSelect } from './common';
         </div>
 
         <div class="cd-body">
+          @if (cv(); as v) {
+            <section class="card cv-view">
+              <div class="row cv-bar"><app-icon name="file" /><b class="grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ v.name }}</b>
+                <button class="btn sm ghost" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="download" />Download</button>
+                <button class="btn sm ghost icon" aria-label="Close CV" (click)="closeCv()"><app-icon name="x" /></button></div>
+              @switch (v.kind) {
+                @case ('loading') { <div class="empty">Opening CV…</div> }
+                @case ('pdf') { <iframe class="cv-frame" [src]="v.url" title="CV"></iframe> }
+                @case ('docx') { <div class="cv-docx" #docx></div> }
+                @case ('text') { <pre class="cv-text">{{ v.text }}</pre> }
+                @default { <div class="empty">This file type (old Word .doc) can't be shown here. Use <b>Download</b> to open it.</div> }
+              }
+            </section>
+          }
           @if (c.duplicates?.length) {
             <div class="callout"><app-icon name="alert" /><div><b>Applied before. </b>
               @for (d of c.duplicates; track d.id; let last = $last) { <a href="" (click)="$event.preventDefault(); drawer.open(d.id)">{{ d.job_title }} ({{ d.stage }}, {{ date(d.applied_at) }})</a>{{ last ? '' : ', ' }} }
@@ -69,8 +86,19 @@ import { StageSelect } from './common';
           <section class="card card-pad stack"><h3>Follow-up &amp; interview</h3>
             <div class="grid-2">
               <label class="field"><span>Next follow-up</span><input class="input" type="date" [value]="c.next_follow_up || ''" [disabled]="!isStaff()" (change)="save({ next_follow_up: $any($event.target).value || null }, 'Follow-up date saved')"></label>
-              <label class="field"><span>Interview date &amp; time</span><input class="input" type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
+              <label class="field"><span>Phone screen date &amp; time</span><input class="input" type="datetime-local" [value]="dtValue(c.screen_at)" [disabled]="!isStaff()" (change)="setScreen($any($event.target).value)"></label>
             </div>
+            <label class="field"><span>Interview date &amp; time</span><input class="input" type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
+            @if (c.screen_at || c.interview_at) {
+              <div class="reminders">
+                <div class="faint" style="font-size:.8rem">Reminders on your phone: add to your calendar and it alerts you 30 minutes before.</div>
+                <div class="row">
+                  @if (c.screen_at) { <button class="btn sm" (click)="addToCalendar('Phone screen')"><app-icon name="calendar" />Phone screen to calendar</button> }
+                  @if (c.interview_at) { <button class="btn sm" (click)="addToCalendar('Interview')"><app-icon name="calendar" />Interview to calendar</button> }
+                  @if (c.phone && (c.screen_at || c.interview_at)) { <a class="btn sm" [href]="wa(c.phone, reminderText())" target="_blank" rel="noopener noreferrer"><app-icon name="chat" />Remind candidate on WhatsApp</a> }
+                </div>
+              </div>
+            }
             <label class="field"><span>Interviewer</span><input class="input" [value]="c.interviewer || ''" placeholder="e.g. Khun Arisa (Sales Manager)" (change)="save({ interviewer: $any($event.target).value })"></label>
             <div class="field"><span>Score (1–10)</span>
               <div class="score">@for (n of ten; track n) { <button [class.on]="c.score === n" [attr.aria-pressed]="c.score === n" (click)="save({ score: c.score === n ? null : n }, 'Score saved')">{{ n }}</button> }</div></div>
@@ -141,8 +169,14 @@ export class CandidateDrawer {
   stepIdx = computed(() => this.stages().indexOf(this.c()?.stage));
   ivValue = computed(() => { const v = this.c()?.interview_at; return v ? (v.length === 10 ? v + 'T09:00' : v) : ''; });
 
+  private sanitizer = inject(DomSanitizer);
+  cv = signal<null | { kind: string; name: string; url?: SafeResourceUrl; text?: string }>(null);
+  private cvUrl = '';
+  docxHost = viewChild<ElementRef<HTMLDivElement>>('docx');
+  dtValue(v: string | null) { return v ? (v.length === 10 ? v + 'T09:00' : v.slice(0, 16)) : ''; }
+
   constructor() {
-    effect(() => { const id = this.candidateId(); this.load(id); });
+    effect(() => { const id = this.candidateId(); this.closeCv(); this.load(id); });
     if (this.isStaff()) this.api.get('/templates').then((t) => this.templates.set(t));
   }
   @HostListener('document:keydown.escape') esc() { this.drawer.close(); }
@@ -170,6 +204,45 @@ export class CandidateDrawer {
       .replaceAll('{sender}', s.user!.name).replaceAll('{interview_date}', c.interview_at ? fmtDateTime(c.interview_at) : '[date & time]');
     this.tpl.set({ ...t, subject: fill(t.subject) }); this.tplBody = fill(t.body);
     setTimeout(() => this.msgDlg().nativeElement.showModal());
+  }
+  async viewCv() {
+    if (this.cv()) { this.closeCv(); return; }
+    const c = this.c()!;
+    this.cv.set({ kind: 'loading', name: c.cv_name || 'CV' });
+    try {
+      const { blob, name } = await this.api.file(`/candidates/${c.id}/cv?view=1`, c.cv_name || 'cv');
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      if (ext === 'pdf' || blob.type === 'application/pdf') {
+        this.cvUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+        this.cv.set({ kind: 'pdf', name, url: this.sanitizer.bypassSecurityTrustResourceUrl(this.cvUrl + '#view=FitH') });
+      } else if (ext === 'docx') {
+        this.cv.set({ kind: 'docx', name });
+        const { renderAsync } = await import('docx-preview');
+        setTimeout(async () => { const el = this.docxHost()?.nativeElement; if (el) await renderAsync(blob, el, undefined, { inWrapper: true, ignoreLastRenderedPageBreak: true, experimental: false }); });
+      } else if (ext === 'txt' || blob.type.startsWith('text/')) this.cv.set({ kind: 'text', name, text: await blob.text() });
+      else this.cv.set({ kind: 'other', name });
+    } catch (e) { this.cv.set(null); this.toasts.error(e); }
+  }
+  closeCv() { if (this.cvUrl) { URL.revokeObjectURL(this.cvUrl); this.cvUrl = ''; } this.cv.set(null); }
+  async setScreen(v: string) {
+    const c = this.c()!; const body: any = { screen_at: v || null };
+    if (v && ['New', 'Contacted'].includes(c.stage)) body.stage = 'Phone screening';
+    await this.save(body, v ? 'Phone screen booked' : 'Phone screen removed');
+  }
+  addToCalendar(kind: 'Phone screen' | 'Interview') {
+    const c = this.c()!; const at = kind === 'Interview' ? c.interview_at : c.screen_at;
+    const lines = [`${c.full_name} · ${c.job_title}`, c.phone && `Phone: ${c.phone}`, kind === 'Interview' && c.interviewer && `Interviewer: ${c.interviewer}`].filter(Boolean).join('\n');
+    downloadIcs([icsEvent({ title: `${kind}: ${c.full_name}`, start: at, minutes: kind === 'Interview' ? 60 : 20, description: lines, remindBefore: 30 })], `${kind.replace(' ', '-')}-${c.full_name.replace(/\s+/g, '_')}.ics`);
+  }
+  reminderText() {
+    const c = this.c()!; const s = this.api.session()!;
+    const items = [c.screen_at && `our phone call on ${fmtDateTime(c.screen_at)}`, c.interview_at && `your interview on ${fmtDateTime(c.interview_at)}`].filter(Boolean).join(' and ');
+    return `Hi ${firstName(c.full_name)}, this is a reminder of ${items} for the ${c.job_title} position at ${s.settings.company_name}. Please reply if the time no longer works for you. Thank you!`;
+  }
+  async keepForLater() {
+    const c = this.c()!;
+    if (!(await this.confirm.ask(`Keep ${c.full_name} for later jobs?`, `They leave “${c.job_title}” and their CV is kept in the Talent pool, where you can mark which jobs they fit and move them into a job later.`, 'Move to Talent pool', true))) return;
+    try { const r = await this.api.post(`/candidates/${c.id}/pool`, {}); this.c$.set(r); this.toasts.show('Moved to the Talent pool'); this.api.changed.update((n) => n + 1); } catch (e) { this.toasts.error(e); }
   }
   mailto() { return `mailto:${this.c()?.email}?subject=${encodeURIComponent(this.tpl()?.subject || '')}&body=${encodeURIComponent(this.tplBody)}`; }
 }

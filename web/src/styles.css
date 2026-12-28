@@ -459,3 +459,59 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .more-sheet { background: light-dark(#ffffff, #0c1f18) !important; backdrop-filter: none; }
 .more-backdrop { background: oklch(0% 0 0 / .6); }
+
+/* ---------- Phone screening, job pace, jobs list, CV viewer, monthly chart ---------- */
+.s-phone-screening { background: oklch(72% 0.12 230 / .16); color: oklch(78% 0.11 230); border-color: transparent; }
+:root:not(.dark) .s-phone-screening, [data-theme="light"] .s-phone-screening { color: oklch(48% 0.13 235); }
+.pace-ok { background: oklch(72% 0.15 155 / .16); color: oklch(76% 0.15 155); border-color: transparent; }
+.pace-slow { background: oklch(78% 0.14 75 / .18); color: oklch(80% 0.14 75); border-color: transparent; }
+.pace-risk { background: oklch(64% 0.19 25 / .18); color: oklch(72% 0.17 25); border-color: transparent; }
+.pace-filled { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.pace-closed { color: var(--text-3); }
+.pace-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; }
+.pace-dot.ok { background: oklch(72% 0.15 155); } .pace-dot.slow { background: oklch(78% 0.14 75); } .pace-dot.risk { background: oklch(64% 0.19 25); }
+.pace-help { font-size: .8rem; margin-top: 10px; }
+.pace-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.pace-bar i { display: block; height: 100%; border-radius: 99px; background: oklch(72% 0.15 155); }
+.pace-bar i.slow { background: oklch(78% 0.14 75); } .pace-bar i.risk { background: oklch(64% 0.19 25); }
+
+.jobs-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.search-box { position: relative; flex: 1 1 260px; max-width: 420px; }
+.search-box svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--text-3); pointer-events: none; }
+.search-box .input { padding-left: 38px; width: 100%; }
+.jobs-list { padding: 4px; }
+.job-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 18px; gap: 14px; align-items: center; padding: 12px 14px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.job-row + .job-row { border-top: 1px solid var(--line); border-radius: 0; }
+.job-row:hover, .job-row.sel { background: var(--accent-soft); border-radius: 12px; }
+.job-row.dim .jr-main b { color: var(--text-2); }
+.jr-main { display: grid; gap: 2px; min-width: 0; }
+.jr-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jr-main .faint { font-size: .8rem; }
+.jr-count { display: flex; align-items: baseline; gap: 5px; font-size: .9rem; }
+.jr-count .faint { font-size: .75rem; }
+.jr-go { width: 16px; height: 16px; color: var(--text-3); }
+@media (max-width: 640px) {
+  .job-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .job-row .jr-count { grid-row: 2; }
+  .job-row .jr-go { display: none; }
+  .jobs-tools .seg { width: 100%; display: flex; } .jobs-tools .seg button { flex: 1; }
+}
+
+.cv-view { overflow: hidden; }
+.cv-bar { padding: 10px 12px; gap: 8px; border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
+.cv-bar svg { width: 18px; height: 18px; flex: none; }
+.cv-frame { display: block; width: 100%; height: min(78vh, 900px); border: 0; background: #fff; }
+.cv-docx { max-height: min(78vh, 900px); overflow: auto; background: #e9ece9; }
+.cv-docx .docx-wrapper { background: #e9ece9 !important; padding: 12px !important; }
+.cv-docx .docx-wrapper > section.docx { box-shadow: 0 2px 10px rgb(0 0 0 / .15); margin-bottom: 12px !important; max-width: 100%; }
+.cv-text { white-space: pre-wrap; padding: 16px; margin: 0; font-size: .85rem; max-height: 60vh; overflow: auto; }
+.reminders { display: grid; gap: 8px; padding-top: 4px; }
+
+.month-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 190px; padding: 6px 18px 0; }
+.mc-col { display: grid; grid-template-rows: 18px 1fr 20px; height: 100%; text-align: center; font-size: .72rem; color: var(--text-3); }
+.mc-col b { font-size: .78rem; color: var(--text-2); }
+.mc-bar { display: flex; flex-direction: column-reverse; justify-content: flex-start; background: var(--line); border-radius: 6px 6px 2px 2px; overflow: hidden; min-height: 4px; }
+.mc-bar i { display: block; width: 100%; }
+.mc-bar i.ap { background: var(--accent); } .mc-bar i.up { background: var(--violet); }
+@media (max-width: 640px) { .month-chart { gap: 3px; padding: 6px 10px 0; } .mc-col span { font-size: .62rem; } }
+.drawer-panel .cd-head { background: light-dark(#ffffff, #0c1f18) !important; backdrop-filter: none !important; z-index: 2; }

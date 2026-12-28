@@ -44,8 +44,47 @@ async function textOfPdf(file: File): Promise<CvText> {
     }
     push();
   }
+  // Scanned CV (a photo of paper, no text inside): read the first pages with text recognition, on this computer.
+  if (lines.join('').replace(/\s/g, '').length < 60) {
+    lines.length = 0; size.clear();
+    for (let p = 1; p <= Math.min(doc.numPages, 2); p++) {
+      const page = await doc.getPage(p);
+      const vp = page.getViewport({ scale: 2.2 });
+      const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
+      const r = await ocr(canvas);
+      for (const l of r) { lines.push(l.text); if (p === 1) size.set(l.text, l.h); }
+      canvas.width = canvas.height = 0;
+    }
+  }
   await doc.destroy();
   return { text: lines.join('\n'), size };
+}
+
+// Text recognition (OCR) for scanned CVs: English, Thai and Lao. Everything runs in this browser; the
+// recognition files are served with the app, so no CV leaves the computer.
+let ocrWorker: Promise<any> | null = null; let ocrIdle: any;
+async function ocr(canvas: HTMLCanvasElement): Promise<{ text: string; h: number }[]> {
+  if (!ocrWorker) {
+    const T: any = await import('tesseract.js');
+    const base = new URL('ocr/', document.baseURI).toString();
+    ocrWorker = (T.createWorker ?? T.default.createWorker)(['eng', 'tha', 'lao'], 1, {
+      workerPath: base + 'worker.min.js', corePath: base + 'core', langPath: base + 'lang', gzip: true, workerBlobURL: false,
+    });
+  }
+  const w = await ocrWorker;
+  clearTimeout(ocrIdle);
+  const { data } = await w.recognize(canvas, {}, { blocks: true, text: true });
+  ocrIdle = setTimeout(() => { w.terminate(); ocrWorker = null; }, 60_000);
+  const out: { text: string; h: number }[] = [];
+  for (const b of data.blocks ?? []) for (const par of b.paragraphs ?? []) for (const ln of par.lines ?? []) {
+    if ((ln.confidence ?? 100) < 35) continue;
+    // Thai/Lao OCR often puts spaces between letters: join them back
+    const t = String(ln.text).replace(/(?<=[\u0E00-\u0EFF]) (?=[\u0E00-\u0EFF])/g, '').replace(/\s+/g, ' ').trim();
+    if (t) out.push({ text: t, h: (ln.bbox?.y1 ?? 0) - (ln.bbox?.y0 ?? 0) });
+  }
+  if (!out.length && data.text) for (const t of String(data.text).split('\n')) if (t.trim()) out.push({ text: t.trim(), h: 0 });
+  return out;
 }
 
 async function textOfDocx(file: File): Promise<CvText> {
@@ -69,8 +108,18 @@ async function textOfDocx(file: File): Promise<CvText> {
 }
 
 function nameFromFile(n: string) {
-  return n.replace(/\.(pdf|docx?)$/i, '').replace(/[_\-.]+/g, ' ').replace(/\b(cv|resume|curriculum vitae|final|new|updated?|my|the|\d{1,})\b/gi, '').replace(/\s+/g, ' ').trim()
-    .replace(/\b\w/g, (m) => m.toUpperCase());
+  let t = n.replace(/\.(pdf|docx?|jpe?g|png)$/i, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')                 // TadamVongpasoum → Tadam Vongpasoum
+    .replace(/[_\-.()[\]+]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // "… MR Tadam Vongpasoum" → take the words after Mr/Ms/Mrs/Miss
+  const m = t.match(/(?:^|\s)(?:mr|mrs|ms|miss|mx|dr|nai|nang|thao)\s+([\p{L}' ]+)$/iu);
+  let words = (m ? m[1] : t).split(' ').filter((w) => w &&
+    !/^(cv|resume|résumé|curriculum|vitae|pdf|docx?|final|new|updated?|update|my|the|copy|scan(ned)?|from|for|of|to|and|by|ver|version|v\d+|\d+)$/i.test(w) &&
+    !NOT_NAME_WORDS.has(w.toLowerCase()) &&
+    !/^[A-Z]{2,4}$/.test(w) &&                            // company short names like AGL, ABC
+    /^[\p{L}'’]+$/u.test(w));
+  if (words.length > 3) words = words.slice(-3);
+  return words.join(' ').toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
 }
 
 // Words that show a line is a heading or a job title, not a person's name.
@@ -84,7 +133,7 @@ const NOT_NAME_WORDS = new Set((
   'finance financial hr human resources recruiter recruitment business development customer service support it software web digital ' +
   'graphic marketing logistics warehouse procurement purchasing quality control production operations project product team general ' +
   'department company limited ltd co inc university college school bachelor master degree diploma faculty candidate applicant position ' +
-  'applying for job vacancy seeking looking motivated dedicated experienced results driven oriented passionate highly'
+  'application form letter cover attached applying for job vacancy seeking looking motivated dedicated experienced results driven oriented passionate highly'
 ).split(' '));
 const NOT_NAME_THAI_LAO = /ประวัติ|ข้อมูล|ที่อยู่|การศึกษา|ประสบการณ์|ทักษะ|ตำแหน่ง|ผู้จัดการ|เจ้าหน้าที่|พนักงาน|ฝ่าย|บริษัท|มหาวิทยาลัย|ຊີວະປະຫວັດ|ຂໍ້ມູນ|ທີ່ຢູ່|ການສຶກສາ|ປະສົບການ|ທັກສະ|ຕຳແໜ່ງ|ພະນັກງານ|ບໍລິສັດ|ມະຫາວິທະຍາໄລ/;
 const TITLE_PREFIX = /^(?:mr|mrs|ms|miss|mx|dr|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.|ທ້າວ|ທ\.|ນາງ|ນ\.|ທ່ານ)\.?\s*/i;

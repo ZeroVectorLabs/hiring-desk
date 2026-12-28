@@ -47,6 +47,14 @@ export class Api {
     }
   }
 
+  /** Fetches a file (e.g. a CV) to show inside the app, after the same access check as a download. */
+  async file(path: string, fallbackName: string): Promise<{ blob: Blob; name: string }> {
+    const res = await firstValueFrom(this.http.get('/api' + path, { responseType: 'blob', observe: 'response' }));
+    const cd = res.headers.get('Content-Disposition') || '';
+    const name = decodeURIComponent(cd.match(/filename\*=UTF-8''([^;]+)/)?.[1] || cd.match(/filename="([^"]+)"/)?.[1] || fallbackName);
+    return { blob: res.body!, name };
+  }
+
   /** Downloads a file (CV or data export) after the server's access check. */
   async download(path: string, fallbackName: string) {
     const res = await firstValueFrom(this.http.get('/api' + path, { responseType: 'blob', observe: 'response' }));

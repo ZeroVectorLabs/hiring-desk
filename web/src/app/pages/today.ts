@@ -4,7 +4,8 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Toasts } from '../core/toast';
 import { Icon } from '../core/icon';
-import { ago, applyLink, fmtDateTime, fmtShort, plusDays, stageClass } from '../core/util';
+import { ago, applyLink, fmtDateTime, fmtShort, plusDays, stageClass, icsEvent, downloadIcs } from '../core/util';
+import { Drawer } from '../core/drawer';
 import { Empty, Person, StageSelect, WaButton } from './common';
 
 @Component({
@@ -33,7 +34,7 @@ import { Empty, Person, StageSelect, WaButton } from './common';
     <div class="card stat red"><div class="ico"><app-icon name="alert" /></div><div class="label">Overdue</div><div class="value">{{ t.overdue.length }}</div><div class="sub">Follow-up date has passed</div></div>
     <div class="card stat amber"><div class="ico"><app-icon name="clock" /></div><div class="label">Reply today</div><div class="value">{{ t.dueToday.length }}</div><div class="sub">Follow-ups due {{ short(t.date) }}</div></div>
     <div class="card stat sky"><div class="ico"><app-icon name="inbox" /></div><div class="label">New applicants</div><div class="value">{{ t.fresh.length }}</div><div class="sub">Not contacted yet</div></div>
-    <div class="card stat violet"><div class="ico"><app-icon name="cal" /></div><div class="label">Interviews</div><div class="value">{{ t.upcoming.length }}</div><div class="sub">In the next 7 days</div></div>
+    <div class="card stat violet"><div class="ico"><app-icon name="cal" /></div><div class="label">Calls &amp; interviews</div><div class="value">{{ t.upcoming.length }}</div><div class="sub">In the next 7 days</div></div>
   </div>
 
   <div class="today-grid">
@@ -50,6 +51,7 @@ import { Empty, Person, StageSelect, WaButton } from './common';
                   <div class="actions">
                     @if (g.kind === 'new') { <span class="chip s-new hide-sm">{{ c.source }}</span> }
                     @if (g.kind === 'overdue') { <span class="chip red hide-sm">Due {{ short(c.next_follow_up) }}</span> }
+                    @if (g.kind === 'screen') { <button class="btn sm" (click)="drawer.open(c.id)"><app-icon name="phone" />Book call</button> }
                     <app-wa [c]="c" />
                     @if (g.kind !== 'new') { <button class="btn sm hide-sm" title="Remind me in 2 days" (click)="snooze(c)"><app-icon name="clock" />+2d</button> }
                     <app-stage-select [c]="c" />
@@ -82,15 +84,17 @@ import { Empty, Person, StageSelect, WaButton } from './common';
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>Upcoming interviews</h2></div>
+        <div class="card-head"><h2>Upcoming calls &amp; interviews</h2>
+          @if (t.upcoming.length) { <button class="btn sm ghost" title="Download all as one calendar file. Your phone's calendar reminds you 30 minutes before each one." (click)="allToCalendar()"><app-icon name="calendar" />Add all to calendar</button> }</div>
         @if (t.upcoming.length) {
           <ul class="task-list">
-            @for (c of t.upcoming; track c.id) {
-              <li class="task"><app-person [c]="c" [sub]="c.job_title + ' · with ' + (c.interviewer || 'TBC')" />
-                <span class="chip s-interview-scheduled">{{ dt(c.interview_at) }}</span></li>
+            @for (c of t.upcoming; track $index) {
+              <li class="task"><app-person [c]="c" [sub]="c.kind + ' · ' + c.job_title + (c.kind === 'Interview' ? ' · with ' + (c.interviewer || 'TBC') : '')" />
+                <span [class]="'chip ' + (c.kind === 'Interview' ? 's-interview-scheduled' : 's-phone-screening')">{{ dt(c.at) }}</span></li>
             }
           </ul>
-        } @else { <app-empty text="No interviews booked this week." icon="cal" /> }
+          <p class="faint" style="font-size:.78rem;padding:0 18px 14px">Add them to your phone's calendar to get a reminder 30 minutes before each call or interview.</p>
+        } @else { <app-empty text="No phone screens or interviews booked this week." icon="cal" /> }
       </section>
 
       <section class="card">
@@ -107,7 +111,7 @@ import { Empty, Person, StageSelect, WaButton } from './common';
   }`,
 })
 export class TodayPage {
-  api = inject(Api); toasts = inject(Toasts);
+  api = inject(Api); toasts = inject(Toasts); drawer = inject(Drawer);
   s = this.api.session;
   t = signal<any>(null); jobs = signal<any[]>([]); active = signal<any[]>([]); slug = signal('');
   ago = ago; short = fmtShort; dt = fmtDateTime; stageClass = stageClass;
@@ -115,15 +119,16 @@ export class TodayPage {
   greet = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   firstName = computed(() => this.s()?.user?.name.split(' ')[0]);
   isStaff = computed(() => this.s()?.user?.role !== 'manager');
-  total = computed(() => { const t = this.t(); return t ? t.overdue.length + t.dueToday.length + t.fresh.length : 0; });
+  total = computed(() => { const t = this.t(); return t ? t.overdue.length + t.dueToday.length + t.fresh.length + (t.needScreen?.length || 0) : 0; });
   groups = computed(() => { const t = this.t(); return [
     { title: 'Overdue', list: t.overdue, kind: 'overdue', color: 'red' },
     { title: 'Reply today', list: t.dueToday, kind: 'today', color: 'amber' },
-    { title: 'New — not contacted yet', list: t.fresh, kind: 'new', color: 's-new' }]; });
+    { title: 'New — not contacted yet', list: t.fresh, kind: 'new', color: 's-new' },
+    { title: 'Needs a phone screen', list: t.needScreen || [], kind: 'screen', color: 's-phone-screening' }]; });
   openJobs = computed(() => this.jobs().filter((j) => j.status === 'open'));
   link = computed(() => applyLink(this.s(), this.slug()));
   pipe = computed(() => {
-    const rows = (this.s()?.stages ?? []).slice(0, 5).map((st) => ({ st, n: this.active().filter((c) => c.stage === st).length }));
+    const rows = (this.s()?.stages ?? []).slice(0, 6).map((st) => ({ st, n: this.active().filter((c) => c.stage === st).length }));
     const max = Math.max(1, ...rows.map((r) => r.n)); return rows.map((r) => ({ ...r, pct: (r.n / max) * 100 }));
   });
 
@@ -131,6 +136,11 @@ export class TodayPage {
   async load() {
     const [t, jobs, active] = await Promise.all([this.api.get('/today'), this.api.get('/jobs'), this.api.get('/candidates?stage=active')]);
     this.t.set(t); this.jobs.set(jobs); this.active.set(active);
+  }
+  allToCalendar() {
+    const ev = this.t().upcoming.map((c: any) => icsEvent({ title: `${c.kind}: ${c.full_name}`, start: c.at, minutes: c.kind === 'Interview' ? 60 : 20,
+      description: [c.job_title, c.phone && `Phone: ${c.phone}`, c.kind === 'Interview' && c.interviewer && `Interviewer: ${c.interviewer}`].filter(Boolean).join('\n') }));
+    downloadIcs(ev, 'hiring-desk-week.ics');
   }
   async snooze(c: any) {
     await this.api.patch(`/candidates/${c.id}`, { next_follow_up: plusDays(2) });

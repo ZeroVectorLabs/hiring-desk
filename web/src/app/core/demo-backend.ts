@@ -4,9 +4,9 @@
 import { HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpInterceptorFn, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Observable, delay, of, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { STAGES, ALL_STAGES, CLOSED, localDate, plusDays } from './util';
+import { STAGES, ALL_STAGES, CLOSED, localDate, plusDays, jobPace } from './util';
 
-const KEY = 'hiring-desk-demo-v2';
+const KEY = 'hiring-desk-demo-v3';
 const PW = 'demo-password-2026';
 const SOURCES = ['WhatsApp', 'Email', 'JobsDB', 'LinkedIn', 'Facebook', 'Friend', 'Other'];
 const EXPERIENCE = ['Less than 1 year', '1–3 years', '3–5 years', '5–10 years', '10+ years'];
@@ -61,6 +61,8 @@ function seed() {
     ['Nattaya Kongkaew', jA, 'JobsDB', 'Less than 1 year', 17000, 10, 'Rejected'], ['Prasert Wongchai', jC, 'WhatsApp', '1–3 years', 18000, 66, 'Hired', null, { score: 8 }],
     ['Duangjai Thipsuwan', jC, 'JobsDB', '1–3 years', 19000, 64, 'Rejected', null, { score: 6 }], ['Anucha Sombat', jC, 'Friend', 'Less than 1 year', 16000, 60, 'Rejected'],
     ['Wanida Chaiyasit', jS, 'WhatsApp', '3–5 years', 26000, 4, 'Contacted', 1],
+    ['Rattana Somboon', jA, 'JobsDB', '3–5 years', 23000, 6, 'Phone screening', 2, { sc: 1 }],
+    ['Thanakorn Ruangrit', jW, 'WhatsApp', '1–3 years', 21000, 8, 'Phone screening', 3, { sc: 0 }],
   ];
   people.forEach(([name, job_id, source, experience, salary, ago, stage, fu, x = {}], i) => {
     const applied = isoAt(plusDays(-ago, T), 9 + (i % 8));
@@ -79,7 +81,8 @@ function seed() {
       if (st === 'Contacted') c.contacted_at = at; if (st === 'Hired') c.hired_at = at; c.updated_at = at; prev = st;
     });
     c.stage = stage; c.next_follow_up = fu === undefined || fu === null ? null : plusDays(fu, T);
-    c.interviewer = x.who ?? (target >= 3 ? 'Arisa Thongdee' : null);
+    c.interviewer = x.who ?? (target >= STAGES.indexOf('Interview scheduled') ? 'Arisa Thongdee' : null);
+    c.screen_at = x.sc !== undefined ? `${plusDays(x.sc, T)}T${15 + x.sc}:30` : null;
     c.interview_at = x.iv ? `${plusDays(x.iv, T)}T${10 + x.iv}:00` : null;
   });
   [['Kannika Phrommin', 'Sales, English, B2B', '3–5 years', [jS]], ['Surasak Thongchai', 'Warehouse, forklift licence', '5–10 years', [jW]], ['Lalita Wongkham', 'Accounting, SAP B1', '1–3 years', [jA]], ['Pornthip Saengdao', 'Customer service, Thai/English', '1–3 years', []]]
@@ -133,7 +136,8 @@ const listJobs = (u: any) => visibleJobs(u).map((j: any) => ({ ...j, manager_nam
   candidates: db.candidates.filter((c: any) => c.job_id === j.id && !c.anonymized_at).length,
   new_count: db.candidates.filter((c: any) => c.job_id === j.id && c.stage === 'New' && !c.anonymized_at).length,
   pool_fit: (db.fits || []).filter((f: any) => f.job_id === j.id && db.candidates.some((c: any) => c.id === f.candidate_id && c.job_id == null && !c.anonymized_at)).length,
-  days_open: daysBetween(j.opened_at, j.closed_at || localDate()) })).sort((a: any, b: any) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.opened_at.localeCompare(a.opened_at));
+  days_open: daysBetween(j.opened_at, j.closed_at || localDate()) })).map((j: any) => ({ ...j,
+  pace: jobPace(j, db.candidates.filter((c: any) => c.job_id === j.id && !c.anonymized_at && !CLOSED.includes(c.stage)).map((c: any) => c.stage)) })).sort((a: any, b: any) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.opened_at.localeCompare(a.opened_at));
 
 function todo(u: any) {
   const t = localDate();
@@ -143,7 +147,9 @@ function todo(u: any) {
     overdue: act.filter((c: any) => c.stage !== 'New' && c.next_follow_up && c.next_follow_up < t).sort((a: any, b: any) => a.next_follow_up.localeCompare(b.next_follow_up)).map((c: any) => shape(c)),
     dueToday: act.filter((c: any) => c.stage !== 'New' && c.next_follow_up === t).map((c: any) => shape(c)),
     fresh: act.filter((c: any) => c.stage === 'New').sort((a: any, b: any) => a.applied_at.localeCompare(b.applied_at)).map((c: any) => shape(c)),
-    upcoming: act.filter((c: any) => c.interview_at && c.interview_at >= t && c.interview_at < plusDays(8, t)).sort((a: any, b: any) => a.interview_at.localeCompare(b.interview_at)).map((c: any) => shape(c)),
+    upcoming: act.flatMap((c: any) => [c.screen_at && { kind: 'Phone screen', at: c.screen_at, c }, c.interview_at && { kind: 'Interview', at: c.interview_at, c }].filter(Boolean))
+      .filter((e: any) => e.at >= t && e.at < plusDays(8, t)).sort((a: any, b: any) => a.at.localeCompare(b.at)).map((e: any) => ({ ...shape(e.c), kind: e.kind, at: e.at })),
+    needScreen: act.filter((c: any) => c.stage === 'Contacted' && !c.screen_at).sort((a: any, b: any) => (a.contacted_at || '').localeCompare(b.contacted_at || '')).map((c: any) => shape(c)),
   };
 }
 
@@ -172,7 +178,11 @@ function reports(u: any) {
     }).filter((r) => r.total).sort((a, b) => b.total - a.total),
     time_to_hire: tth,
     funnel: STAGES.map((st, i) => ({ stage: st, count: cand.filter((c: any) => reached(c) >= i).length })),
-    open_jobs: jobs.filter((j: any) => j.status === 'open').map((j: any) => ({ title: j.title, opened_at: j.opened_at, days_open: j.days_open, candidates: j.candidates, manager: j.manager_name })),
+    open_jobs: jobs.filter((j: any) => j.status === 'open').map((j: any) => ({ title: j.title, opened_at: j.opened_at, days_open: j.days_open, target_days: j.target_days || 30, pace: j.pace, candidates: j.candidates, manager: j.manager_name })),
+    monthly: Array.from({ length: 12 }, (_, i) => { const d = new Date(t + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() - 11 + i); const mo = localDate(d).slice(0, 7);
+      const inMo = all.filter((c: any) => local(c.applied_at).slice(0, 7) === mo);
+      return { month: mo, cvs: inMo.length, applied: inMo.filter((c: any) => c.consent_version !== 'staff-upload').length, uploaded: inMo.filter((c: any) => c.consent_version === 'staff-upload').length,
+        in_pool_now: inMo.filter((c: any) => c.job_id == null && !c.anonymized_at).length, hired: all.filter((c: any) => c.hired_at && local(c.hired_at).slice(0, 7) === mo).length }; }),
   };
 }
 
@@ -264,7 +274,7 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   if (mm && method === 'GET') { const c = getCand(u, +mm[1]); audit('candidate.viewed', 'candidate', c.id); return shape(c, true); }
   if (mm && method === 'PATCH') {
     const c = getCand(u, +mm[1]); if (c.anonymized_at) throw new Fail(409, 'This candidate was anonymised.');
-    const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
+    const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
     const t = now(); const changed: string[] = [];
     if (b.stage && b.stage !== c.stage && staff) {
       if (!ALL_STAGES.includes(b.stage)) throw new Fail(400, 'Unknown stage');
@@ -294,6 +304,8 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   if (mm) { need(staff); const cid = +mm[1]; getCand(u, cid); db.fits = (db.fits || []).filter((f: any) => f.candidate_id !== cid).concat((b.job_ids || []).map((j: number) => ({ candidate_id: cid, job_id: +j }))); return shape(getCand(u, cid), true); }
   mm = m(/^\/candidates\/(\d+)\/move$/);
   if (mm) { need(staff); const c = getCand(u, +mm[1]); c.job_id = +b.job_id; c.stage = 'New'; c.updated_at = now(); db.history.push({ candidate_id: c.id, from_stage: 'Talent pool', to_stage: 'New', by: u.id, changed_at: now() }); return shape(c, true); }
+  mm = m(/^\/candidates\/(\d+)\/pool$/);
+  if (mm) { need(staff); const c = getCand(u, +mm[1]); c.job_id = null; c.stage = 'New'; c.next_follow_up = null; c.screen_at = null; c.interview_at = null; c.updated_at = now(); db.history.push({ candidate_id: c.id, from_stage: null, to_stage: 'Talent pool', by: u.id, changed_at: now() }); audit('candidate.moved_to_pool', 'candidate', c.id); return shape(c, true); }
   mm = m(/^\/candidates\/(\d+)\/cv$/);
   if (mm) { const c = getCand(u, +mm[1]); audit('candidate.cv_downloaded', 'candidate', c.id); return { __file: true, name: `CV-${c.full_name.replace(/\s+/g, '_')}-DEMO.txt`, type: 'text/plain', body: `DEMO — no real CV is stored in the online demo.\n\nCandidate: ${c.full_name}\nFile they chose: ${c.cv_name}\n\nIn the installed version this button downloads the encrypted CV after an access check.` }; }
   mm = m(/^\/candidates\/(\d+)\/export$/);
@@ -308,14 +320,14 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
     need(staff); if (String(b.title || '').trim().length < 2) throw new Fail(400, 'Please give the job a title.');
     let slug = String(b.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), i = 1; const base = slug;
     while (db.jobs.some((j: any) => j.slug === slug)) slug = `${base}-${++i}`;
-    const j = { id: id('j'), title: b.title.trim(), slug, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: +b.hiring_manager_id || null, status: 'open', opened_at: localDate(), closed_at: null };
+    const j = { id: id('j'), title: b.title.trim(), slug, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: +b.hiring_manager_id || null, target_days: +b.target_days || 30, status: 'open', opened_at: localDate(), closed_at: null };
     db.jobs.push(j); audit('job.created', 'job', j.id, { title: j.title }); return { id: j.id, slug };
   }
   mm = m(/^\/jobs\/(\d+)$/);
   if (mm && method === 'PATCH') {
     need(staff); const j = visibleJobs(u).find((x: any) => x.id === +mm![1]); if (!j) throw new Fail(404, 'Job not found');
     if ('status' in b) { j.status = b.status; j.closed_at = b.status === 'open' ? null : localDate(); }
-    else Object.assign(j, { title: b.title, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: +b.hiring_manager_id || null });
+    else Object.assign(j, { title: b.title, department: b.department || null, salary_min: +b.salary_min || null, salary_max: +b.salary_max || null, skills: b.skills || null, hiring_manager_id: +b.hiring_manager_id || null, target_days: +b.target_days || 30 });
     audit('job.updated', 'job', j.id); return { ok: true };
   }
   if (method === 'GET' && path === '/reports') return reports(u);

@@ -492,3 +492,11 @@ grant execute on function public.remove_invite(text) to authenticated;
 -- Delete (applied as migration "delete_candidate_and_job"):
 -- delete_candidate(id) permanently removes a candidate + history + fits, returns the CV path (app deletes the file);
 -- delete_job(id) moves the job's candidates to the talent pool, then deletes the job. Both admin/recruiter only, audited.
+
+-- =====================================================================
+-- Dec 2026 (migrations "phone_screening_target_days_keep_for_later", "log_cv_viewed"):
+--  * candidates.screen_at (phone screen time) and the stage 'Phone screening' between Contacted and Interview scheduled
+--  * jobs.target_days (target time to fill, default 30) for the On time / Slow / Can't fill on time label
+--  * move_to_pool(id): take a candidate out of a job and keep the CV in the talent pool (admin/recruiter, audited)
+--  * log_event accepts 'candidate.cv_viewed' (CV opened inside the app)
+-- =====================================================================
