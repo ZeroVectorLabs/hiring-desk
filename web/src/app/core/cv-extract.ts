@@ -45,8 +45,12 @@ async function textOfPdf(file: File): Promise<CvText> {
     push();
   }
   // Scanned CV (a photo of paper, no text inside): read the first pages with text recognition, on this computer.
-  if (lines.join('').replace(/\s/g, '').length < 60) {
-    lines.length = 0; size.clear();
+  // Scanned CV: little real text (a scanner app may add a line like "Scanned with CamScanner"), or no contact details at all.
+  const plain = lines.join('\n'); const pages = Math.min(doc.numPages, 4);
+  const realText = plain.replace(/scanned (?:with|by) \S+|camscanner|adobe scan|microsoft lens/gi, '').replace(/\s/g, '');
+  if (realText.length < 150 * pages || (!/@/.test(plain) && !/\d{3}[\s-]?\d{3,4}[\s-]?\d{3,4}/.test(plain))) {
+    const keep = realText.length >= 150 * pages ? [...lines] : [];
+    lines.length = 0; size.clear(); lines.push(...keep);
     for (let p = 1; p <= Math.min(doc.numPages, 2); p++) {
       const page = await doc.getPage(p);
       const vp = page.getViewport({ scale: 2.2 });
@@ -114,7 +118,7 @@ function nameFromFile(n: string) {
   // "… MR Tadam Vongpasoum" → take the words after Mr/Ms/Mrs/Miss
   const m = t.match(/(?:^|\s)(?:mr|mrs|ms|miss|mx|dr|nai|nang|thao)\s+([\p{L}' ]+)$/iu);
   let words = (m ? m[1] : t).split(' ').filter((w) => w &&
-    !/^(cv|resume|résumé|curriculum|vitae|pdf|docx?|final|new|updated?|update|my|the|copy|scan(ned)?|from|for|of|to|and|by|ver|version|v\d+|\d+)$/i.test(w) &&
+    !/^(cv|resume|résumé|curriculum|vitae|pdf|docx?|final|new|updated?|update|my|the|copy|scan(ned)?|from|for|of|to|and|with|by|ver|version|v\d+|\d+|certificates?|cert|certs|documents?|docs?|attachments?|transcripts?|portfolio|profile|cover|letter|photo|id|passport|diploma|degree|page|img|image|doc\d*)$/i.test(w) &&
     !NOT_NAME_WORDS.has(w.toLowerCase()) &&
     !/^[A-Z]{2,4}$/.test(w) &&                            // company short names like AGL, ABC
     /^[\p{L}'’]+$/u.test(w));
@@ -140,8 +144,9 @@ const TITLE_PREFIX = /^(?:mr|mrs|ms|miss|mx|dr|นาย|นางสาว|น�
 const NAME_LABEL = /^(?:full\s*name|name(?:\s*[-&/]\s*surname)?|candidate\s*name|ชื่อ(?:\s*[-–]?\s*(?:สกุล|นามสกุล))?|ຊື່(?:\s*[-–]?\s*(?:ແລະ\s*)?ນາມສະກຸນ)?)\s*[:：\-–]\s*(.{2,60})$/i;
 
 function titleCase(s: string) {
-  const t = s.replace(/\s+/g, ' ').trim();
-  return /[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s'’-])\p{L}/gu, (m) => m.toUpperCase());
+  // "Sounthone. KHAMPHANIT" → "Sounthone Khamphanit": no stray dots, surnames in capitals made normal
+  const t = s.replace(/(\p{L})\.(?=\s|$)/gu, '$1').replace(/\s+/g, ' ').trim();
+  return t.split(' ').map((w) => /\p{Ll}/u.test(w) || !/\p{Lu}/u.test(w) ? w : w.toLowerCase().replace(/(^|['’-])\p{L}/gu, (m) => m.toUpperCase())).join(' ');
 }
 
 /** How much a piece of text looks like a person's name (−1 = not a name). */
@@ -248,5 +253,5 @@ export async function extractCv(file: File): Promise<CvGuess> {
     const ext = file.name.split('.').pop()?.toLowerCase();
     const r = ext === 'pdf' ? await textOfPdf(file) : ext === 'docx' ? await textOfDocx(file) : null;
     return r?.text ? extractFromText(r.text, file.name, r.size) : empty;
-  } catch { return empty; }
+  } catch (e) { console.warn('CV could not be read:', file.name, e); return empty; }
 }
