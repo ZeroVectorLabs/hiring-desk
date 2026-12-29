@@ -461,11 +461,10 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .more-backdrop { background: oklch(0% 0 0 / .6); }
 
 /* ---------- Phone screening, job pace, jobs list, CV viewer, monthly chart ---------- */
-.s-phone-screening { background: oklch(72% 0.12 230 / .16); color: oklch(78% 0.11 230); border-color: transparent; }
-:root:not(.dark) .s-phone-screening, [data-theme="light"] .s-phone-screening { color: oklch(48% 0.13 235); }
-.pace-ok { background: oklch(72% 0.15 155 / .16); color: oklch(76% 0.15 155); border-color: transparent; }
-.pace-slow { background: oklch(78% 0.14 75 / .18); color: oklch(80% 0.14 75); border-color: transparent; }
-.pace-risk { background: oklch(64% 0.19 25 / .18); color: oklch(72% 0.17 25); border-color: transparent; }
+.s-phone-screening { background: oklch(72% 0.12 230 / .16); color: light-dark(oklch(48% 0.13 235), oklch(78% 0.11 230)); border-color: transparent; }
+.pace-ok { background: oklch(72% 0.15 155 / .16); color: light-dark(oklch(46% 0.14 155), oklch(76% 0.15 155)); border-color: transparent; }
+.pace-slow { background: oklch(78% 0.14 75 / .18); color: light-dark(oklch(50% 0.13 70), oklch(80% 0.14 75)); border-color: transparent; }
+.pace-risk { background: oklch(64% 0.19 25 / .18); color: light-dark(oklch(50% 0.19 25), oklch(72% 0.17 25)); border-color: transparent; }
 .pace-filled { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .pace-closed { color: var(--text-3); }
 .pace-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; }
@@ -533,3 +532,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 @media (max-width: 640px) { .cv-scroll { padding: 8px 4px; } .cv-zoom button { min-width: 34px; padding: 4px 6px; } }
 .screen-result { border-color: oklch(72% 0.12 230 / .45); }
 .screen-result.done { border-color: var(--line); }
+.screen-line { display: flex; align-items: center; gap: 5px; max-width: 230px; margin-top: 5px; padding: 0; border: 0; background: none; font: inherit; font-size: .76rem; color: light-dark(oklch(48% 0.14 155), oklch(76% 0.15 155)); cursor: pointer; text-align: left; }
+.screen-line span, .screen-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-line svg { width: 13px; height: 13px; flex: none; }
+.screen-line.stop { color: light-dark(oklch(52% 0.18 25), oklch(72% 0.17 25)); }
+.screen-add { margin-top: 5px; padding: 3px 9px !important; font-size: .74rem !important; }
+.screen-add svg { width: 13px; height: 13px; }

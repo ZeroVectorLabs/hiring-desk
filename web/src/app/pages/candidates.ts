@@ -36,7 +36,14 @@ import { UploadCvs } from './upload';
             @let overdue = c.next_follow_up && c.next_follow_up < today && !['Hired','Rejected','Withdrawn','New'].includes(c.stage);
             <tr [class.is-new]="c.stage === 'New'" [class.is-overdue]="overdue">
               <td data-span><app-person [c]="c" [sub]="c.job_title + (c.phone ? ' · ' + c.phone : '')" /></td>
-              <td><app-stage-select [c]="c" /></td>
+              <td><app-stage-select [c]="c" />
+                @if (c.screen_outcome || c.screen_note) {
+                  <button type="button" class="screen-line" [class.stop]="c.screen_outcome === 'stop'" [title]="c.screen_note || ''" (click)="drawer.open(c.id)">
+                    <app-icon [name]="c.screen_outcome === 'stop' ? 'x' : 'check'" />{{ c.screen_note || (c.screen_outcome === 'stop' ? 'Not continued' : 'Continued') }}</button>
+                } @else if (c.stage === 'Phone screening') {
+                  <button type="button" class="btn sm screen-add" (click)="drawer.open(c.id)"><app-icon name="edit" />Add result</button>
+                }
+              </td>
               <td>
                 @if (c.next_follow_up) { <span class="chip" [class.red]="overdue" [class.amber]="c.next_follow_up === today">{{ overdue ? 'Overdue · ' + short(c.next_follow_up) : c.next_follow_up === today ? 'Today' : short(c.next_follow_up) }}</span> }
                 @else if (c.stage === 'New') { <span class="chip s-new">Not contacted</span> } @else { <span class="faint">—</span> }
@@ -59,7 +66,7 @@ export class CandidatesPage {
     if (!(await this.cf.ask(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;
     try { await this.api.del(`/candidates/${c.id}`); this.t2.show('Candidate deleted'); this.api.changed.update((n) => n + 1); } catch (e) { this.t2.error(e); }
   }
-  api = inject(Api); private route = inject(ActivatedRoute); private router = inject(Router); private drawer = inject(Drawer);
+  api = inject(Api); private route = inject(ActivatedRoute); private router = inject(Router); drawer = inject(Drawer);
   today = localDate(); short = fmtShort; ago = ago;
   jobs = signal<any[]>([]); list = signal<any[]>([]);
   f = signal({ q: '', job: '', stage: 'active', source: '' });
