@@ -20,6 +20,22 @@ function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch { /* ignore */ }
   return seed();
 }
+/** A small, valid one-page PDF (plain ASCII text) for the demo CV viewer. */
+function demoPdf(lines: [number, string][]) {
+  const esc = (t: string) => t.replace(/[–—]/g, '-').normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/([\\()])/g, '\\$1');
+  let y = 790; const ops = ['BT'];
+  for (const [size, text] of lines) { ops.push(`/F1 ${size} Tf 1 0 0 1 56 ${y} Tm (${esc(text)}) Tj`); y -= size + 10; }
+  ops.push('ET'); const stream = ops.join('\n');
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out = '%PDF-1.4\n'; const offs: number[] = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  return out + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+}
+
 export function resetDemo() { db = seed(); save(); }
 
 const now = () => new Date().toISOString();
@@ -307,7 +323,13 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   mm = m(/^\/candidates\/(\d+)\/pool$/);
   if (mm) { need(staff); const c = getCand(u, +mm[1]); c.job_id = null; c.stage = 'New'; c.next_follow_up = null; c.screen_at = null; c.interview_at = null; c.updated_at = now(); db.history.push({ candidate_id: c.id, from_stage: null, to_stage: 'Talent pool', by: u.id, changed_at: now() }); audit('candidate.moved_to_pool', 'candidate', c.id); return shape(c, true); }
   mm = m(/^\/candidates\/(\d+)\/cv$/);
-  if (mm) { const c = getCand(u, +mm[1]); audit('candidate.cv_downloaded', 'candidate', c.id); return { __file: true, name: `CV-${c.full_name.replace(/\s+/g, '_')}-DEMO.txt`, type: 'text/plain', body: `DEMO — no real CV is stored in the online demo.\n\nCandidate: ${c.full_name}\nFile they chose: ${c.cv_name}\n\nIn the installed version this button downloads the encrypted CV after an access check.` }; }
+  if (mm) { const c = getCand(u, +mm[1]); audit('candidate.cv_downloaded', 'candidate', c.id); const job = db.jobs.find((j: any) => j.id === c.job_id);
+    return { __file: true, name: `CV-${c.full_name.replace(/\s+/g, '_')}-DEMO.pdf`, type: 'application/pdf', body: demoPdf([
+      [26, c.full_name], [11, `${job?.title ?? 'Talent pool'} candidate  |  ${c.phone || ''}  |  ${c.email || ''}`], [11, ' '],
+      [14, 'Profile'], [11, `${c.experience || 'Some'} of experience. Reliable, organised and good with customers.`], [11, ' '],
+      [14, 'Experience'], [11, '2022 - now   Example Co., Bangkok'], [11, '2019 - 2022   Sample Trading Ltd.'], [11, ' '],
+      [14, 'Skills'], [11, (c.tags || 'Excel, English, teamwork')], [11, ' '], [11, ' '],
+      [9, 'DEMO - fictional CV. No real CV is stored in the online demo.']]) }; }
   mm = m(/^\/candidates\/(\d+)\/export$/);
   if (mm) { need(staff); const c = getCand(u, +mm[1]); audit('candidate.exported', 'candidate', c.id); return { __file: true, name: `candidate-${c.id}-data.json`, type: 'application/json', body: JSON.stringify({ exported_at: now(), purpose: 'Data subject access request (PDPA s.30)', candidate: shape(c, true) }, null, 2) }; }
   if ((mm = m(/^\/candidates\/(\d+)$/)) && method === 'DELETE') { need(staff); const c = getCand(u, +mm[1]); db.candidates = db.candidates.filter((x: any) => x !== c); db.history = db.history.filter((h: any) => h.candidate_id !== c.id); db.fits = (db.fits || []).filter((f: any) => f.candidate_id !== c.id); audit('candidate.deleted', 'candidate', c.id); return { ok: true }; }

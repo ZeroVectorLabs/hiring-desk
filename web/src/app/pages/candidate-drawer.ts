@@ -31,7 +31,7 @@ import { StageSelect } from './common';
             @if (c.phone) { <a class="btn sm" [href]="'tel:' + c.phone"><app-icon name="phone" />Call</a>
               <a class="btn sm" [href]="wa(c.phone, 'Hi ' + first(c.full_name) + ', ')" target="_blank" rel="noopener noreferrer"><app-icon name="chat" />WhatsApp</a> }
             @if (c.email) { <a class="btn sm" [href]="'mailto:' + c.email"><app-icon name="mail" />Email</a> }
-            @if (c.has_cv) { <button class="btn sm primary" (click)="viewCv()" [attr.aria-pressed]="!!cv()"><app-icon name="file" />{{ cv() ? 'Hide CV' : 'View CV' }}</button>
+            @if (c.has_cv) { <button class="btn sm primary" (click)="viewCv()" [attr.aria-pressed]="!!cv()"><app-icon name="file" />View CV</button>
               <button class="btn sm icon" title="Download CV" aria-label="Download CV" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="download" /></button> }
             @if (!c.in_pool && isStaff()) { <button class="btn sm ghost" title="Take them out of this job and keep their CV in the Talent pool" (click)="keepForLater()"><app-icon name="layers" />Keep for later jobs</button> }
           </div>
@@ -46,20 +46,6 @@ import { StageSelect } from './common';
         </div>
 
         <div class="cd-body">
-          @if (cv(); as v) {
-            <section class="card cv-view">
-              <div class="row cv-bar"><app-icon name="file" /><b class="grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ v.name }}</b>
-                <button class="btn sm ghost" (click)="api.download('/candidates/' + c.id + '/cv', 'cv')"><app-icon name="download" />Download</button>
-                <button class="btn sm ghost icon" aria-label="Close CV" (click)="closeCv()"><app-icon name="x" /></button></div>
-              @switch (v.kind) {
-                @case ('loading') { <div class="empty">Opening CV…</div> }
-                @case ('pdf') { <iframe class="cv-frame" [src]="v.url" title="CV"></iframe> }
-                @case ('docx') { <div class="cv-docx" #docx></div> }
-                @case ('text') { <pre class="cv-text">{{ v.text }}</pre> }
-                @default { <div class="empty">This file type (old Word .doc) can't be shown here. Use <b>Download</b> to open it.</div> }
-              }
-            </section>
-          }
           @if (c.duplicates?.length) {
             <div class="callout"><app-icon name="alert" /><div><b>Applied before. </b>
               @for (d of c.duplicates; track d.id; let last = $last) { <a href="" (click)="$event.preventDefault(); drawer.open(d.id)">{{ d.job_title }} ({{ d.stage }}, {{ date(d.applied_at) }})</a>{{ last ? '' : ', ' }} }
@@ -153,6 +139,31 @@ import { StageSelect } from './common';
         }
       </dialog>
     </div>
+    @if (cv(); as v) {
+      <div class="cv-full" role="dialog" aria-modal="true" [attr.aria-label]="'CV of ' + (c()?.full_name || '')">
+        <div class="cv-bar">
+          <button class="btn ghost icon" aria-label="Close CV" (click)="closeCv()"><app-icon name="x" /></button>
+          <div class="cv-title"><b>{{ c()?.full_name }}</b><span class="faint">{{ v.name }}</span></div>
+          @if (v.kind === 'pdf' || v.kind === 'docx') {
+            <div class="seg cv-zoom" role="group" aria-label="Zoom">
+              <button type="button" aria-label="Zoom out" (click)="zoomBy(-0.25)" [disabled]="zoom() <= 0.5">−</button>
+              <button type="button" (click)="zoom.set(1)" title="Fit to width">{{ zoomPct() }}%</button>
+              <button type="button" aria-label="Zoom in" (click)="zoomBy(0.25)" [disabled]="zoom() >= 3">+</button>
+            </div>
+          }
+          <button class="btn sm ghost hide-sm" (click)="api.download('/candidates/' + c()!.id + '/cv', 'cv')"><app-icon name="download" />Download</button>
+        </div>
+        <div class="cv-scroll" #cvScroll>
+          @switch (v.kind) {
+            @case ('loading') { <div class="empty">Opening CV…</div> }
+            @case ('pdf') { <div class="cv-pages" #pdfHost></div> @if (v.text) { <div class="empty">{{ v.text }}</div> } }
+            @case ('docx') { <div class="cv-docx" #docx [style.zoom]="zoom()"></div> }
+            @case ('text') { <pre class="cv-text">{{ v.text }}</pre> }
+            @default { <div class="empty">This file type (old Word .doc) can't be shown here. Use <b>Download</b> to open it.</div> }
+          }
+        </div>
+      </div>
+    }
   </div>`,
 })
 export class CandidateDrawer {
@@ -213,8 +224,11 @@ export class CandidateDrawer {
       const { blob, name } = await this.api.file(`/candidates/${c.id}/cv?view=1`, c.cv_name || 'cv');
       const ext = (name.split('.').pop() || '').toLowerCase();
       if (ext === 'pdf' || blob.type === 'application/pdf') {
-        this.cvUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-        this.cv.set({ kind: 'pdf', name, url: this.sanitizer.bypassSecurityTrustResourceUrl(this.cvUrl + '#view=FitH') });
+        const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', document.baseURI).toString();
+        this.pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+        this.cv.set({ kind: 'pdf', name });
+        setTimeout(() => this.renderPdf());
       } else if (ext === 'docx') {
         this.cv.set({ kind: 'docx', name });
         const { renderAsync } = await import('docx-preview');
@@ -223,7 +237,32 @@ export class CandidateDrawer {
       else this.cv.set({ kind: 'other', name });
     } catch (e) { this.cv.set(null); this.toasts.error(e); }
   }
-  closeCv() { if (this.cvUrl) { URL.revokeObjectURL(this.cvUrl); this.cvUrl = ''; } this.cv.set(null); }
+  closeCv() { if (this.cvUrl) { URL.revokeObjectURL(this.cvUrl); this.cvUrl = ''; } this.pdfDoc?.destroy?.(); this.pdfDoc = null; this.zoom.set(1); this.cv.set(null); }
+  // Full-screen CV: PDF pages are drawn here (works the same on phones, where browsers often can't show a PDF inside a page)
+  private pdfDoc: any = null; private renderRun = 0;
+  pdfHost = viewChild<ElementRef<HTMLDivElement>>('pdfHost');
+  zoom = signal(1); zoomPct = computed(() => Math.round(this.zoom() * 100));
+  zoomBy(d: number) { this.zoom.set(Math.min(3, Math.max(0.5, +(this.zoom() + d).toFixed(2)))); if (this.cv()?.kind === 'pdf') this.renderPdf(); }
+  @HostListener('document:keydown.escape') onEsc() { if (this.cv()) this.closeCv(); }
+  async renderPdf() {
+    const host = this.pdfHost()?.nativeElement; const doc = this.pdfDoc; if (!host || !doc) return;
+    const run = ++this.renderRun;
+    const width = Math.min(host.parentElement!.clientWidth - 24, 1000) * this.zoom();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    host.replaceChildren();
+    const pages = Math.min(doc.numPages, 30);
+    for (let n = 1; n <= pages; n++) {
+      const page = await doc.getPage(n); if (run !== this.renderRun) return;
+      const vp = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
+      canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
+      canvas.setAttribute('aria-label', `Page ${n} of ${doc.numPages}`);
+      host.append(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+    }
+    if (doc.numPages > pages && run === this.renderRun) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = `Showing the first ${pages} of ${doc.numPages} pages. Download to see the rest.`; host.append(p); }
+  }
   async setScreen(v: string) {
     const c = this.c()!; const body: any = { screen_at: v || null };
     if (v && ['New', 'Contacted'].includes(c.stage)) body.stage = 'Phone screening';
