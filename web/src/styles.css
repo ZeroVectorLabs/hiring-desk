@@ -531,3 +531,5 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .cv-full .cv-docx .docx-wrapper { background: transparent !important; padding: 0 !important; }
 .cv-full .cv-text { max-height: none; background: #fff; color: #111; max-width: 900px; margin: 0 auto; border-radius: 4px; }
 @media (max-width: 640px) { .cv-scroll { padding: 8px 4px; } .cv-zoom button { min-width: 34px; padding: 4px 6px; } }
+.screen-result { border-color: oklch(72% 0.12 230 / .45); }
+.screen-result.done { border-color: var(--line); }

@@ -46,6 +46,27 @@ import { StageSelect } from './common';
         </div>
 
         <div class="cd-body">
+          @if (isStaff() && (c.stage === 'Phone screening' || c.screen_outcome)) {
+            <section class="card card-pad stack screen-result" [class.done]="c.screen_outcome" style="gap:10px">
+              <div class="row"><h3 class="grow">Phone screen result</h3>
+                @if (c.screen_outcome === 'continue') { <span class="chip pace-ok">Continued</span> }
+                @if (c.screen_outcome === 'stop') { <span class="chip pace-risk">Not continued</span> }
+                @if (c.screen_at) { <span class="faint" style="font-size:.8rem">{{ dt(c.screen_at) }}</span> }</div>
+              <textarea class="input" rows="2" maxlength="1000" [(ngModel)]="screenNote" [placeholder]="screenPh"></textarea>
+              @if (!c.screen_outcome) {
+                <div class="row">
+                  <button class="btn primary" (click)="screenDecide('continue')"><app-icon name="check" />Continue to interview</button>
+                  <button class="btn danger" (click)="screenDecide('stop')"><app-icon name="x" />Don't continue</button>
+                </div>
+                <div class="faint" style="font-size:.78rem">Continue moves them to <b>Interview scheduled</b>. Don't continue moves them to <b>Rejected</b>; you can still keep their CV for later jobs.</div>
+              } @else {
+                <div class="row">
+                  <button class="btn sm" [disabled]="screenNote === (c.screen_note || '')" (click)="save({ screen_note: screenNote }, 'Result saved')">Save result</button>
+                  @if (c.screen_outcome === 'stop' && !c.in_pool) { <button class="btn sm ghost" (click)="keepForLater()"><app-icon name="layers" />Keep for later jobs</button> }
+                </div>
+              }
+            </section>
+          }
           @if (c.duplicates?.length) {
             <div class="callout"><app-icon name="alert" /><div><b>Applied before. </b>
               @for (d of c.duplicates; track d.id; let last = $last) { <a href="" (click)="$event.preventDefault(); drawer.open(d.id)">{{ d.job_title }} ({{ d.stage }}, {{ date(d.applied_at) }})</a>{{ last ? '' : ', ' }} }
@@ -74,7 +95,7 @@ import { StageSelect } from './common';
               <label class="field"><span>Next follow-up</span><input class="input" type="date" [value]="c.next_follow_up || ''" [disabled]="!isStaff()" (change)="save({ next_follow_up: $any($event.target).value || null }, 'Follow-up date saved')"></label>
               <label class="field"><span>Phone screen date &amp; time</span><input class="input" type="datetime-local" [value]="dtValue(c.screen_at)" [disabled]="!isStaff()" (change)="setScreen($any($event.target).value)"></label>
             </div>
-            <label class="field"><span>Interview date &amp; time</span><input class="input" type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
+            <label class="field"><span>Interview date &amp; time</span><input class="input" #ivInput type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
             @if (c.screen_at || c.interview_at) {
               <div class="reminders">
                 <div class="faint" style="font-size:.8rem">Reminders on your phone: add to your calendar and it alerts you 30 minutes before.</div>
@@ -193,12 +214,12 @@ export class CandidateDrawer {
   @HostListener('document:keydown.escape') esc() { this.drawer.close(); }
 
   async load(id: number) {
-    try { const c = await this.api.get(`/candidates/${id}`); this.c$.set(c); this.notes = c.notes || ''; }
+    try { const c = await this.api.get(`/candidates/${id}`); this.c$.set(c); this.notes = c.notes || ''; this.screenNote = c.screen_note || ''; }
     catch (e) { this.toasts.error(e); this.drawer.close(); }
   }
   async save(body: any, msg = 'Saved') {
-    try { const c = await this.api.patch(`/candidates/${this.c()!.id}`, body); this.c$.set(c); this.toasts.show(msg); this.api.changed.update((n) => n + 1); }
-    catch (e) { this.toasts.error(e); }
+    try { const c = await this.api.patch(`/candidates/${this.c()!.id}`, body); this.c$.set(c); this.toasts.show(msg); this.api.changed.update((n) => n + 1); return true; }
+    catch (e) { this.toasts.error(e); return false; }
   }
   async del() {
     const c = this.c()!;
@@ -262,6 +283,15 @@ export class CandidateDrawer {
       await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
     }
     if (doc.numPages > pages && run === this.renderRun) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = `Showing the first ${pages} of ${doc.numPages} pages. Download to see the rest.`; host.append(p); }
+  }
+  screenNote = '';
+  screenPh = 'Short result, e.g. good English, salary 25,000 OK, can start in 2 weeks';
+  ivInput = viewChild<ElementRef<HTMLInputElement>>('ivInput');
+  async screenDecide(outcome: 'continue' | 'stop') {
+    const go = outcome === 'continue';
+    const ok = await this.save({ screen_outcome: outcome, screen_note: this.screenNote.trim() || null, stage: go ? 'Interview scheduled' : 'Rejected' },
+      go ? 'Moved to Interview scheduled. Now pick the interview date.' : 'Moved to Rejected');
+    if (go && ok !== false) setTimeout(() => { const el = this.ivInput()?.nativeElement; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus(); }, 150);
   }
   async setScreen(v: string) {
     const c = this.c()!; const body: any = { screen_at: v || null };

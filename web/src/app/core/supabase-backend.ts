@@ -154,7 +154,7 @@ async function route(method: string, path: string, q: URLSearchParams, b: any): 
     const id = +m[1];
     if (method === 'GET') { const r = handle('GET', path, q, b); await log('candidate.viewed', 'candidate', id); return r; }
     if (method === 'PATCH') {
-      const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
+      const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'screen_note', 'screen_outcome', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
       const patch: any = {}; for (const k of allowed) if (k in b) patch[k] = b[k] === '' ? null : b[k];
       if ('notes' in patch && patch.notes === null) patch.notes = '';
       check(await c.from('candidates').update(patch).eq('id', id).select('id').single());

@@ -52,6 +52,7 @@ import { Empty, Person, StageSelect, WaButton } from './common';
                     @if (g.kind === 'new') { <span class="chip s-new hide-sm">{{ c.source }}</span> }
                     @if (g.kind === 'overdue') { <span class="chip red hide-sm">Due {{ short(c.next_follow_up) }}</span> }
                     @if (g.kind === 'screen') { <button class="btn sm" (click)="drawer.open(c.id)"><app-icon name="phone" />Book call</button> }
+                    @if (g.kind === 'result') { <button class="btn sm primary" (click)="drawer.open(c.id)"><app-icon name="check" />Add result</button> }
                     <app-wa [c]="c" />
                     @if (g.kind !== 'new') { <button class="btn sm hide-sm" title="Remind me in 2 days" (click)="snooze(c)"><app-icon name="clock" />+2d</button> }
                     <app-stage-select [c]="c" />
@@ -119,11 +120,12 @@ export class TodayPage {
   greet = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   firstName = computed(() => this.s()?.user?.name.split(' ')[0]);
   isStaff = computed(() => this.s()?.user?.role !== 'manager');
-  total = computed(() => { const t = this.t(); return t ? t.overdue.length + t.dueToday.length + t.fresh.length + (t.needScreen?.length || 0) : 0; });
+  total = computed(() => { const t = this.t(); return t ? t.overdue.length + t.dueToday.length + t.fresh.length + (t.needScreen?.length || 0) + (t.screenResult?.length || 0) : 0; });
   groups = computed(() => { const t = this.t(); return [
     { title: 'Overdue', list: t.overdue, kind: 'overdue', color: 'red' },
     { title: 'Reply today', list: t.dueToday, kind: 'today', color: 'amber' },
     { title: 'New — not contacted yet', list: t.fresh, kind: 'new', color: 's-new' },
+    { title: 'Phone screen done? Add the result', list: t.screenResult || [], kind: 'result', color: 's-phone-screening' },
     { title: 'Needs a phone screen', list: t.needScreen || [], kind: 'screen', color: 's-phone-screening' }]; });
   openJobs = computed(() => this.jobs().filter((j) => j.status === 'open'));
   link = computed(() => applyLink(this.s(), this.slug()));

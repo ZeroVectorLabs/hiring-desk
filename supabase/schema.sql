@@ -500,3 +500,5 @@ grant execute on function public.remove_invite(text) to authenticated;
 --  * move_to_pool(id): take a candidate out of a job and keep the CV in the talent pool (admin/recruiter, audited)
 --  * log_event accepts 'candidate.cv_viewed' (CV opened inside the app)
 -- =====================================================================
+-- Dec 2026 (migration "phone_screen_result"): candidates.screen_note (short result, max 1000 chars) and
+-- candidates.screen_outcome ('continue' | 'stop'); hiring managers can't change phone-screen fields (candidate_rules).

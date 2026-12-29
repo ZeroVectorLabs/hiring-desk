@@ -78,7 +78,7 @@ function seed() {
     ['Duangjai Thipsuwan', jC, 'JobsDB', '1–3 years', 19000, 64, 'Rejected', null, { score: 6 }], ['Anucha Sombat', jC, 'Friend', 'Less than 1 year', 16000, 60, 'Rejected'],
     ['Wanida Chaiyasit', jS, 'WhatsApp', '3–5 years', 26000, 4, 'Contacted', 1],
     ['Rattana Somboon', jA, 'JobsDB', '3–5 years', 23000, 6, 'Phone screening', 2, { sc: 1 }],
-    ['Thanakorn Ruangrit', jW, 'WhatsApp', '1–3 years', 21000, 8, 'Phone screening', 3, { sc: 0 }],
+    ['Thanakorn Ruangrit', jW, 'WhatsApp', '1–3 years', 21000, 8, 'Phone screening', 3, { sc: -1 }],
   ];
   people.forEach(([name, job_id, source, experience, salary, ago, stage, fu, x = {}], i) => {
     const applied = isoAt(plusDays(-ago, T), 9 + (i % 8));
@@ -136,6 +136,7 @@ const visibleJobs = (u: any) => db.jobs.filter((j: any) => u.role !== 'manager' 
 const jobOf = (c: any) => db.jobs.find((j: any) => j.id === c.job_id);
 function visibleCands(u: any) { const ids = new Set(visibleJobs(u).map((j: any) => j.id)); return db.candidates.filter((c: any) => ids.has(c.job_id) || (c.job_id == null && u.role !== 'manager')); }
 const inPipeline = (c: any) => c.job_id != null;
+function nowLocal() { const d = new Date(); return localDate(d) + 'T' + d.toTimeString().slice(0, 5); }
 function shape(c: any, full = false) {
   const o: any = { ...c, job_title: jobOf(c)?.title ?? 'Talent pool', in_pool: c.job_id == null, has_cv: !!(c.cv_name || c.cv_path), anonymized: !!c.anonymized_at,
     fits: (db.fits || []).filter((f: any) => f.candidate_id === c.id).map((f: any) => ({ job_id: f.job_id, title: db.jobs.find((j: any) => j.id === f.job_id)?.title })).filter((f: any) => f.title) };
@@ -162,6 +163,7 @@ function todo(u: any) {
     date: t,
     overdue: act.filter((c: any) => c.stage !== 'New' && c.next_follow_up && c.next_follow_up < t).sort((a: any, b: any) => a.next_follow_up.localeCompare(b.next_follow_up)).map((c: any) => shape(c)),
     dueToday: act.filter((c: any) => c.stage !== 'New' && c.next_follow_up === t).map((c: any) => shape(c)),
+    screenResult: act.filter((c: any) => c.stage === 'Phone screening' && c.screen_at && !c.screen_outcome && c.screen_at <= nowLocal()).map((c: any) => shape(c)),
     fresh: act.filter((c: any) => c.stage === 'New').sort((a: any, b: any) => a.applied_at.localeCompare(b.applied_at)).map((c: any) => shape(c)),
     upcoming: act.flatMap((c: any) => [c.screen_at && { kind: 'Phone screen', at: c.screen_at, c }, c.interview_at && { kind: 'Interview', at: c.interview_at, c }].filter(Boolean))
       .filter((e: any) => e.at >= t && e.at < plusDays(8, t)).sort((a: any, b: any) => a.at.localeCompare(b.at)).map((e: any) => ({ ...shape(e.c), kind: e.kind, at: e.at })),
@@ -290,7 +292,7 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   if (mm && method === 'GET') { const c = getCand(u, +mm[1]); audit('candidate.viewed', 'candidate', c.id); return shape(c, true); }
   if (mm && method === 'PATCH') {
     const c = getCand(u, +mm[1]); if (c.anonymized_at) throw new Fail(409, 'This candidate was anonymised.');
-    const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
+    const allowed = staff ? ['stage', 'next_follow_up', 'interviewer', 'interview_at', 'screen_at', 'screen_note', 'screen_outcome', 'score', 'notes'] : ['score', 'notes', 'interviewer', 'interview_at'];
     const t = now(); const changed: string[] = [];
     if (b.stage && b.stage !== c.stage && staff) {
       if (!ALL_STAGES.includes(b.stage)) throw new Fail(400, 'Unknown stage');
