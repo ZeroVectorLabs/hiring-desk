@@ -4,7 +4,7 @@
 import { HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpInterceptorFn, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Observable, delay, of, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { STAGES, ALL_STAGES, CLOSED, localDate, plusDays, jobPace } from './util';
+import { STAGES, ALL_STAGES, CLOSED, localDate, plusDays, jobPace, fmtDate } from './util';
 
 const KEY = 'hiring-desk-demo-v3';
 const PW = 'demo-password-2026';
@@ -192,7 +192,7 @@ function reports(u: any) {
     received: jobs.map((j: any) => ({ title: j.title, week: cand.filter((c: any) => c.job_id === j.id && local(c.applied_at) >= week).length,
       month: cand.filter((c: any) => c.job_id === j.id && local(c.applied_at) >= month).length, total: cand.filter((c: any) => c.job_id === j.id).length })).filter((r: any) => r.total),
     sources: SOURCES.map((s) => { const all = cand.filter((c: any) => c.source === s); const hired = all.filter((c: any) => c.stage === 'Hired').length;
-      return { source: s, total: all.length, interviewed: all.filter((c: any) => db.history.some((h: any) => h.candidate_id === c.id && ['Interview scheduled', 'Interviewed'].includes(h.to_stage))).length, hired, hire_rate: all.length ? +(hired / all.length * 100).toFixed(1) : 0 };
+      return { source: s, total: all.length, interviewed: all.filter((c: any) => db.history.some((h: any) => h.candidate_id === c.id && ['Interview scheduled', 'Interviewed'].includes(h.to_stage))).length, hired, hire_rate: all.length ? Math.round(hired / all.length * 100) : 0 };
     }).filter((r) => r.total).sort((a, b) => b.total - a.total),
     time_to_hire: tth,
     funnel: STAGES.map((st, i) => ({ stage: st, count: cand.filter((c: any) => reached(c) >= i).length })),
@@ -274,7 +274,7 @@ export function handle(method: string, path: string, q: URLSearchParams, b: any)
   const need = (ok: boolean) => { if (!ok) throw new Fail(403, 'You do not have access to this.'); };
 
   if (method === 'GET' && path === '/today') return todo(u);
-  if (method === 'GET' && path === '/digest') { const t = todo(u); return { ...t, text: `Recruitment to-do for ${t.date}\n\n🔴 Overdue (${t.overdue.length})\n${t.overdue.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}\n\n🟠 Reply today (${t.dueToday.length})\n${t.dueToday.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}\n\n🆕 New (${t.fresh.length})\n${t.fresh.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}` }; }
+  if (method === 'GET' && path === '/digest') { const t = todo(u); return { ...t, text: `Recruitment to-do for ${fmtDate(t.date)}\n\nOverdue (${t.overdue.length})\n${t.overdue.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}\n\nReply today (${t.dueToday.length})\n${t.dueToday.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}\n\nNew (${t.fresh.length})\n${t.fresh.map((c: any) => `• ${c.full_name} — ${c.job_title}`).join('\n')}` }; }
   if (method === 'POST' && path === '/digest/send') throw new Fail(400, 'Email and Teams reminders work in the installed version, not in this demo.');
 
   if (method === 'GET' && path === '/candidates') {

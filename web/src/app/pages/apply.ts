@@ -29,7 +29,7 @@ import { LangSwitch } from '../core/i18n';
       <form class="stack" style="gap:18px" (ngSubmit)="submit()" #form="ngForm">
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website">
         <section class="card apply-card"><h2><span class="n">1</span>The job</h2>
-          @if (job()) { <div class="link-box" style="font-family:var(--font);font-size:1rem;border-style:solid"><b>{{ job().title }}</b>@if (job().department) { <span class="faint"> · {{ job().department }}</span> }</div> }
+          @if (job()) { <div class="link-box" style="font-family:var(--font);font-size:1rem;border-style:solid"><b>{{ job().title }}</b>@if (job().department) { <span class="faint">, {{ job().department }}</span> }</div> }
           @else { <label class="field"><span>Position you are applying for <em>*</em></span><select class="input" name="job" required [(ngModel)]="f.job">
             <option value="">Choose a position</option>@for (j of info().jobs; track j.id) { <option [value]="j.slug">{{ j.title }}</option> }</select></label> }
         </section>
@@ -43,7 +43,7 @@ import { LangSwitch } from '../core/i18n';
           <div class="field"><span>Years of experience <em>*</em></span>
             <div class="pills" role="radiogroup">@for (o of info().experience; track o) { <label><input type="radio" name="experience" [value]="o" required [(ngModel)]="f.experience"><span>{{ o }}</span></label> }</div></div>
           <div class="grid-2">
-            <label class="field"><span>Expected salary (THB / month) <span class="faint">(optional)</span></span><input class="input" name="expected_salary" inputmode="numeric" placeholder="e.g. 25,000" [(ngModel)]="f.expected_salary"></label>
+            <label class="field"><span>Expected salary (฿ per month) <span class="faint">(optional)</span></span><input class="input" name="expected_salary" inputmode="numeric" placeholder="e.g. 25,000" [(ngModel)]="f.expected_salary"></label>
             <label class="field"><span>Earliest start date <span class="faint">(optional)</span></span><input class="input" name="earliest_start" type="date" [(ngModel)]="f.earliest_start"></label>
           </div>
           <div class="field"><span>How did you hear about this job? <em>*</em></span>
@@ -53,7 +53,7 @@ import { LangSwitch } from '../core/i18n';
         <section class="card apply-card"><h2><span class="n">3</span>Your CV</h2>
           <label class="drop" [class.over]="over()" (dragover)="$event.preventDefault(); over.set(true)" (dragleave)="over.set(false)" (drop)="onDrop($event)">
             <app-icon name="file" /><b>{{ file() ? file()!.name + ' (' + (file()!.size / 1048576).toFixed(1) + ' MB)' : 'Tap to upload your CV' }}</b>
-            <span class="faint" style="font-size:.8rem">PDF or Word · max {{ info().max_upload_mb }} MB</span>
+            <span class="faint" style="font-size:.8rem">PDF or Word, up to {{ info().max_upload_mb }} MB</span>
             <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" (change)="file.set($any($event.target).files[0] ?? null)">
           </label>
           <p class="faint" style="font-size:.8rem">Please do not include your ID card number, photo of your ID, or health information in your CV.</p>
@@ -75,7 +75,7 @@ export class ApplyPage {
   job = computed(() => this.info()?.jobs.find((j: any) => j.slug === this.slug()));
 
   constructor() {
-    firstValueFrom(this.http.get<any>('/api/public/info')).then((i) => { this.info.set(i); document.title = `Apply · ${i.company_name}`; });
+    firstValueFrom(this.http.get<any>('/api/public/info')).then((i) => { this.info.set(i); document.title = `Apply to ${i.company_name}`; });
   }
   onDrop(e: DragEvent) { e.preventDefault(); this.over.set(false); const f = e.dataTransfer?.files[0]; if (f) this.file.set(f); }
   async submit() {

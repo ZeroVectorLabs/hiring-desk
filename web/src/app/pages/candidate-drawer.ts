@@ -1,3 +1,4 @@
+import { Skeleton } from './common';
 import { Component, ElementRef, HostListener, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,17 +13,17 @@ import { StageSelect } from './common';
 
 @Component({
   selector: 'app-candidate-drawer',
-  imports: [FormsModule, RouterLink, Icon, StageSelect],
+  imports: [FormsModule, RouterLink, Icon, StageSelect, Skeleton],
   template: `
   <div class="drawer">
     <div class="drawer-backdrop" (click)="drawer.close()"></div>
-    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Candidate">
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Candidate" [class.under-cv]="!!cv()">
       @if (c(); as c) {
         <div class="cd-head">
           <div class="top">
             <div class="avatar">{{ ini(c.full_name) }}</div>
             <div style="min-width:0;flex:1"><h2 style="font-size:1.25rem">{{ c.full_name }}</h2>
-              <div class="muted" style="font-size:.88rem">{{ c.job_title }} · {{ c.in_pool || c.consent_version === 'staff-upload' ? 'added' : 'applied' }} {{ date(c.applied_at) }} via {{ c.source }}</div></div>
+              <div class="muted" style="font-size:.88rem">{{ c.job_title }}, {{ c.in_pool || c.consent_version === 'staff-upload' ? 'added' : 'applied' }} {{ date(c.applied_at) }} via {{ c.source }}</div></div>
             <button class="btn ghost icon" aria-label="Close" (click)="drawer.close()"><app-icon name="x" /></button>
           </div>
           <div class="row" style="margin-top:14px">
@@ -46,6 +47,24 @@ import { StageSelect } from './common';
         </div>
 
         <div class="cd-body">
+          @if (step(); as st) {
+            <section class="card card-pad stack step-view" style="gap:12px">
+              @if (st.kind === 'confirm') {
+                <h3>{{ st.title }}</h3><p class="muted">{{ st.text }}</p>
+                <div class="row"><button class="btn" (click)="answer(false)">Cancel</button>
+                  <button class="btn" [class.primary]="st.safe" [class.danger-solid]="!st.safe" (click)="answer(true)">{{ st.ok }}</button></div>
+              } @else if (tpl(); as t) {
+                <div class="row"><h3 class="grow">{{ t.name }}</h3><button class="btn ghost sm" (click)="step.set(null)"><app-icon name="x" />Close</button></div>
+                <p class="muted">Edit if needed, then send it from your own WhatsApp or email.</p>
+                <textarea class="input" style="min-height:220px" [(ngModel)]="tplBody" aria-label="Message"></textarea>
+                <div class="row">
+                  <button class="btn" (click)="toasts.copy(tplBody, 'Message copied')"><app-icon name="copy" />Copy message</button>
+                  @if (c.email) { <a class="btn" [href]="mailto()" (click)="step.set(null)"><app-icon name="mail" />Send by email</a> }
+                  @if (c.phone) { <a class="btn primary" [href]="wa(c.phone, tplBody)" target="_blank" rel="noopener noreferrer" (click)="step.set(null)"><app-icon name="chat" />Send on WhatsApp</a> }
+                </div>
+              }
+            </section>
+          } @else {
           @if (isStaff() && (c.stage === 'Phone screening' || c.screen_outcome)) {
             <section class="card card-pad stack screen-result" [class.done]="c.screen_outcome" style="gap:10px">
               <div class="row"><h3 class="grow">Phone screen result</h3>
@@ -112,9 +131,9 @@ import { StageSelect } from './common';
           </section>
 
           <section class="card card-pad stack">
-            <div class="row"><h3>Notes</h3><span class="spacer"></span><span class="faint" style="font-size:.76rem">Encrypted · no ID numbers or health info</span></div>
+            <div class="row"><h3>Notes</h3><span class="spacer"></span><span class="faint" style="font-size:.76rem">Encrypted. No ID numbers or health information.</span></div>
             <textarea class="input" placeholder="Phone screen notes, salary discussion, impressions…" [(ngModel)]="notes"></textarea>
-            <div><button class="btn sm primary" (click)="save({ notes: notes }, 'Notes saved')">Save notes</button></div>
+            <div><button class="btn sm" (click)="save({ notes: notes }, 'Notes saved')">Save notes</button></div>
           </section>
 
           @if (isStaff()) {
@@ -125,7 +144,7 @@ import { StageSelect } from './common';
 
           <section class="card card-pad"><h3 style="margin-bottom:12px">History</h3>
             <ul class="timeline">@for (h of c.history; track $index) {
-              <li><div><b>{{ h.from_stage ? h.from_stage + ' → ' + h.to_stage : 'Applied' }}</b> <span class="faint">{{ dt(h.changed_at) }}{{ h.by_name ? ' · ' + h.by_name : '' }}</span></div></li>
+              <li><div><b>{{ h.from_stage ? h.from_stage + ' → ' + h.to_stage : 'Applied' }}</b> <span class="faint">{{ dt(h.changed_at) }}{{ h.by_name ? ', ' + h.by_name : '' }}</span></div></li>
             }</ul>
           </section>
 
@@ -138,27 +157,10 @@ import { StageSelect } from './common';
               </div>
             </section>
           }
+          }
         </div>
+      } @else { <div class="cd-body"><app-skeleton kind="rows" [rows]="5" /></div> }
 
-        <dialog #erase>
-          <div class="dlg-head"><h2>Erase this candidate?</h2></div>
-          <div class="dlg-body"><p class="muted">{{ c.full_name }}'s personal details and CV will be permanently deleted. This cannot be undone.</p></div>
-          <div class="dlg-foot"><button class="btn" (click)="erase.close()">Cancel</button><button class="btn danger" (click)="doErase(); erase.close()">Erase permanently</button></div>
-        </dialog>
-      } @else { <div class="empty">Loading…</div> }
-
-      <dialog #msg>
-        @if (tpl(); as t) {
-          <div class="dlg-head"><h2>{{ t.name }}</h2><span class="spacer"></span><button class="btn ghost sm icon" aria-label="Close" (click)="msg.close()"><app-icon name="x" /></button></div>
-          <div class="dlg-body"><p class="muted" style="font-size:.85rem">Edit if needed, then send it from your own WhatsApp or email.</p>
-            <textarea class="input" style="min-height:220px" [(ngModel)]="tplBody"></textarea></div>
-          <div class="dlg-foot">
-            <button class="btn" (click)="toasts.copy(tplBody, 'Message copied')"><app-icon name="copy" />Copy</button>
-            @if (c()?.email) { <a class="btn" [href]="mailto()" (click)="msg.close()"><app-icon name="mail" />Email</a> }
-            @if (c()?.phone) { <a class="btn primary" [href]="wa(c()!.phone, tplBody)" target="_blank" rel="noopener noreferrer" (click)="msg.close()"><app-icon name="chat" />WhatsApp</a> }
-          </div>
-        }
-      </dialog>
     </div>
     @if (cv(); as v) {
       <div class="cv-full" role="dialog" aria-modal="true" [attr.aria-label]="'CV of ' + (c()?.full_name || '')">
@@ -192,8 +194,11 @@ export class CandidateDrawer {
   candidateId = input.required<number>();
   c$ = signal<any>(null); c = this.c$.asReadonly();
   templates = signal<any[]>([]); tpl = signal<any>(null); tplBody = ''; notes = '';
-  eraseDlg = viewChild.required<ElementRef<HTMLDialogElement>>('erase');
-  msgDlg = viewChild.required<ElementRef<HTMLDialogElement>>('msg');
+  // Confirmations and messages are steps inside this panel, never a dialog on top of it
+  step = signal<null | { kind: 'confirm' | 'msg'; title?: string; text?: string; ok?: string; safe?: boolean; resolve?: (v: boolean) => void }>(null);
+  askHere(title: string, text: string, ok: string, safe = false) { return new Promise<boolean>((resolve) => this.step.set({ kind: 'confirm', title, text, ok, safe, resolve })); }
+  private stepTop = effect(() => { if (this.step()) setTimeout(() => document.querySelector('.drawer-panel')?.scrollTo({ top: 0, behavior: 'smooth' })); });
+  answer(v: boolean) { const st = this.step(); this.step.set(null); st?.resolve?.(v); }
   ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   ini = initials; date = fmtDate; dt = fmtDateTime; money = money; wa = waLink; first = firstName;
   isStaff = computed(() => this.api.session()?.user?.role !== 'manager');
@@ -208,7 +213,7 @@ export class CandidateDrawer {
   dtValue(v: string | null) { return v ? (v.length === 10 ? v + 'T09:00' : v.slice(0, 16)) : ''; }
 
   constructor() {
-    effect(() => { const id = this.candidateId(); this.closeCv(); this.load(id); });
+    effect(() => { const id = this.candidateId(); this.closeCv(); this.step.set(null); this.load(id); });
     if (this.isStaff()) this.api.get('/templates').then((t) => this.templates.set(t));
   }
   @HostListener('document:keydown.escape') esc() { this.drawer.close(); }
@@ -223,7 +228,7 @@ export class CandidateDrawer {
   }
   async del() {
     const c = this.c()!;
-    if (!(await this.confirm.ask(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;
+    if (!(await this.askHere(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;
     try { await this.api.del(`/candidates/${c.id}`); this.toasts.show('Candidate deleted'); this.api.changed.update((n) => n + 1); this.drawer.close(); } catch (e) { this.toasts.error(e); }
   }
   async doErase() {
@@ -235,7 +240,7 @@ export class CandidateDrawer {
     const fill = (x: string) => (x || '').replaceAll('{name}', firstName(c.full_name)).replaceAll('{position}', c.job_title).replaceAll('{company}', s.settings.company_name)
       .replaceAll('{sender}', s.user!.name).replaceAll('{interview_date}', c.interview_at ? fmtDateTime(c.interview_at) : '[date & time]');
     this.tpl.set({ ...t, subject: fill(t.subject) }); this.tplBody = fill(t.body);
-    setTimeout(() => this.msgDlg().nativeElement.showModal());
+    this.step.set({ kind: 'msg' });
   }
   async viewCv() {
     if (this.cv()) { this.closeCv(); return; }
@@ -264,7 +269,7 @@ export class CandidateDrawer {
   pdfHost = viewChild<ElementRef<HTMLDivElement>>('pdfHost');
   zoom = signal(1); zoomPct = computed(() => Math.round(this.zoom() * 100));
   zoomBy(d: number) { this.zoom.set(Math.min(3, Math.max(0.5, +(this.zoom() + d).toFixed(2)))); if (this.cv()?.kind === 'pdf') this.renderPdf(); }
-  @HostListener('document:keydown.escape') onEsc() { if (this.cv()) this.closeCv(); }
+  @HostListener('document:keydown.escape') onEsc() { if (document.querySelector('dialog[open]')) return; if (this.cv()) this.closeCv(); else if (this.step()) this.answer(false); else this.drawer.close(); }
   async renderPdf() {
     const host = this.pdfHost()?.nativeElement; const doc = this.pdfDoc; if (!host || !doc) return;
     const run = ++this.renderRun;
@@ -300,7 +305,7 @@ export class CandidateDrawer {
   }
   addToCalendar(kind: 'Phone screen' | 'Interview') {
     const c = this.c()!; const at = kind === 'Interview' ? c.interview_at : c.screen_at;
-    const lines = [`${c.full_name} · ${c.job_title}`, c.phone && `Phone: ${c.phone}`, kind === 'Interview' && c.interviewer && `Interviewer: ${c.interviewer}`].filter(Boolean).join('\n');
+    const lines = [`${c.full_name}, ${c.job_title}`, c.phone && `Phone: ${c.phone}`, kind === 'Interview' && c.interviewer && `Interviewer: ${c.interviewer}`].filter(Boolean).join('\n');
     downloadIcs([icsEvent({ title: `${kind}: ${c.full_name}`, start: at, minutes: kind === 'Interview' ? 60 : 20, description: lines, remindBefore: 30 })], `${kind.replace(' ', '-')}-${c.full_name.replace(/\s+/g, '_')}.ics`);
   }
   reminderText() {
@@ -310,7 +315,7 @@ export class CandidateDrawer {
   }
   async keepForLater() {
     const c = this.c()!;
-    if (!(await this.confirm.ask(`Keep ${c.full_name} for later jobs?`, `They leave “${c.job_title}” and their CV is kept in the Talent pool, where you can mark which jobs they fit and move them into a job later.`, 'Move to Talent pool', true))) return;
+    if (!(await this.askHere(`Keep ${c.full_name} for later jobs?`, `They leave “${c.job_title}” and their CV is kept in the Talent pool, where you can mark which jobs they fit and move them into a job later.`, 'Move to Talent pool', true))) return;
     try { const r = await this.api.post(`/candidates/${c.id}/pool`, {}); this.c$.set(r); this.toasts.show('Moved to the Talent pool'); this.api.changed.update((n) => n + 1); } catch (e) { this.toasts.error(e); }
   }
   mailto() { return `mailto:${this.c()?.email}?subject=${encodeURIComponent(this.tpl()?.subject || '')}&body=${encodeURIComponent(this.tplBody)}`; }

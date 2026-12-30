@@ -8,6 +8,7 @@ import { Toasts } from '../core/toast';
 import { initials } from '../core/util';
 import { resetDemo } from '../core/demo-backend';
 import { CandidateDrawer } from './candidate-drawer';
+import { Skeleton } from './common';
 import { I18n, LangSwitch } from '../core/i18n';
 
 
@@ -25,7 +26,7 @@ const NAV: NavItem[] = [
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, CandidateDrawer, LangSwitch],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Icon, CandidateDrawer, LangSwitch, Skeleton],
   template: `
   <div class="shell">
     <aside class="sidebar">
@@ -52,7 +53,8 @@ const NAV: NavItem[] = [
         <div class="demo-bar no-print"><app-icon name="alert" /><span><b>Online demo.</b> Fictional data, saved only in this browser. Nothing is sent anywhere.</span>
           <span class="spacer"></span><button class="btn sm" (click)="reset()"><app-icon name="refresh" />Reset demo</button></div>
       }
-      <router-outlet />
+      <div class="page" [class.page-wait]="pageLoading()"><router-outlet /></div>
+      @if (pageLoading()) { <app-skeleton /> }
     </main>
 
     <nav class="bottom-nav" aria-label="Main">
@@ -75,7 +77,7 @@ const NAV: NavItem[] = [
         <hr />
         <button type="button" (click)="toggleTheme()"><app-icon name="moon" />Theme</button>
         <button type="button" (click)="more.set(false); logout()"><app-icon name="logout" />Sign out</button>
-        <div class="more-user"><b>{{ s()?.user?.name }}</b> · <span>{{ s()?.user?.role === 'manager' ? 'Hiring manager' : s()?.user?.role }}</span></div>
+        <div class="more-user"><b>{{ s()?.user?.name }}</b>, <span>{{ s()?.user?.role === 'manager' ? 'Hiring manager' : s()?.user?.role }}</span></div>
       </div>
     }
   </div>
@@ -95,9 +97,14 @@ export class Shell {
   api = inject(Api); drawer = inject(Drawer); i18n = inject(I18n); private router = inject(Router); private toasts = inject(Toasts);
   s = this.api.session; initials = initials;
   badge = signal(0);
-  more = signal(false);
+  more = signal(false); private lastPath = '';
+  // One loading placeholder for every screen: shown from navigation until the screen's data has arrived
+  pageLoading = signal(true); private waitTimer: any; private maxTimer: any;
+  private startWait() { this.pageLoading.set(true); clearTimeout(this.maxTimer); this.maxTimer = setTimeout(() => this.pageLoading.set(false), 8000); }
+  private _w = effect(() => { const n = this.api.inflight(); clearTimeout(this.waitTimer);
+    if (n === 0 && this.pageLoading()) this.waitTimer = setTimeout(() => { if (this.api.inflight() === 0) this.pageLoading.set(false); }, 60); });
   url = signal(location.hash);
-  private _u = inject(Router).events.subscribe((e) => { if (e instanceof NavigationEnd) { this.url.set(e.urlAfterRedirects); this.more.set(false); } });
+  private _u = inject(Router).events.subscribe((e) => { if (e instanceof NavigationEnd) { const path = e.urlAfterRedirects.split('?')[0]; if (path !== this.lastPath && !/[?&]id=/.test(e.urlAfterRedirects)) this.drawer.close(); if (path !== this.lastPath) this.startWait(); this.lastPath = path; this.url.set(e.urlAfterRedirects); this.more.set(false); } });
   moreActive = computed(() => { this.url(); return this.items().slice(4).some((n) => this.url().replace(/^#/, '').startsWith('/' + n.path)); });
   items = computed(() => NAV.filter((n) => !n.roles || n.roles.includes(this.s()?.user?.role ?? '')));
   main = computed(() => this.items().filter((n) => !n.admin));

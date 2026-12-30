@@ -23,6 +23,8 @@ export class Api {
   session = signal<Session | null>(null);
   /** Bumped whenever candidate data changes, so open pages reload. */
   changed = signal(0);
+  /** Data requests still loading (used for the one loading placeholder). */
+  inflight = signal(0);
 
   async loadSession() { const s = await this.get<Session>('/session'); this.session.set(s); return s; }
 
@@ -35,6 +37,7 @@ export class Api {
   private async req<T>(method: string, path: string, body?: any): Promise<T> {
     let headers = new HttpHeaders({ Accept: 'application/json' });
     if (method !== 'GET') headers = headers.set('X-CSRF-Token', this.session()?.csrf ?? '');
+    if (method === 'GET') this.inflight.update((n) => n + 1);
     try {
       return await firstValueFrom(this.http.request<T>(method, '/api' + path, { body, headers }));
     } catch (e) {
@@ -44,7 +47,7 @@ export class Api {
         this.router.navigateByUrl('/login');
       }
       throw new Error(err.error?.error || 'Something went wrong. Please try again.');
-    }
+    } finally { if (method === 'GET') this.inflight.update((n) => Math.max(0, n - 1)); }
   }
 
   /** Fetches a file (e.g. a CV) to show inside the app, after the same access check as a download. */

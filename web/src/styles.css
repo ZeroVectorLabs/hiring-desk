@@ -538,3 +538,111 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .screen-line.stop { color: light-dark(oklch(52% 0.18 25), oklch(72% 0.17 25)); }
 .screen-add { margin-top: 5px; padding: 3px 9px !important; font-size: .74rem !important; }
 .screen-add svg { width: 13px; height: 13px; }
+
+/* =====================================================================
+   Clean-up pass (the 10 rules): colour only for meaning, few borders,
+   no glows or gradients, clear clickable rows, one shell width.
+   ===================================================================== */
+:root { --bg: light-dark(oklch(96.6% 0.006 165), oklch(12.5% 0.008 165)); }
+
+/* Plain background: no decorative glows */
+body, .auth, .apply-page { background: var(--bg) !important; }
+.brand-mark, .nav .brand-mark { box-shadow: none !important; }
+.hello { background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--text-2); font-size: .85rem; font-weight: 560; }
+.btn.primary { box-shadow: none; }
+
+/* Fewer borders: cards are separated by background, not lines */
+.card, dialog, .more-sheet, .me, .consent, .seg, .link-box, .demo-bar { border-color: transparent !important; }
+.card { box-shadow: none; backdrop-filter: none; }
+.sidebar { border-right: 0 !important; }
+.drawer-panel { border-left: 0; }
+.cd-head { border-bottom: 0 !important; }
+.task-group::after { display: none; }
+.screen-result, .screen-result.done { border-color: transparent; }
+.drawer-panel .card { background: var(--surface); }
+.callout { border: 0; }
+
+/* Colour only for meaning */
+.stat .value, .stat.red .value { color: var(--text); }
+.stat.red .value { color: var(--red); }
+.stat .ico, .stat.red .ico, .stat.amber .ico, .stat.sky .ico, .stat.violet .ico { background: transparent; color: var(--text-3); }
+.stat.red .ico { color: var(--red); }
+/* Steps: "New" needs action (accent), Hired = success, Rejected/Withdrawn = closed; steps in progress are neutral.
+   background-color only, so the dropdown arrow (a background image) stays. */
+.s-contacted, .s-phone-screening, .s-interview-scheduled, .s-interviewed, .s-offer-sent { background-color: var(--surface-2) !important; color: var(--text) !important; border-color: transparent !important; }
+.s-new { background-color: var(--accent-soft) !important; color: light-dark(var(--accent-strong), var(--accent)) !important; border-color: transparent !important; }
+.s-hired { background-color: var(--green-soft) !important; color: var(--green) !important; }
+.s-rejected, .s-withdrawn { background-color: transparent !important; color: var(--text-3) !important; border-color: var(--line) !important; }
+.table tr.is-new td:first-child { box-shadow: none; }
+.bar > i, .funnel .track i, .pace-bar i { background: var(--accent) !important; }
+.pace-bar i.slow { background: oklch(78% 0.14 75) !important; } .pace-bar i.risk { background: oklch(64% 0.19 25) !important; }
+.mc-bar i.up { background: light-dark(oklch(70% 0.02 165), oklch(55% 0.02 165)); }
+.legend i[style*="--violet"] { background: light-dark(oklch(70% 0.02 165), oklch(55% 0.02 165)) !important; }
+.avatar { background: var(--surface-2); color: var(--text-2); }
+
+/* Clickable rows: visible hover, pointer and keyboard focus; tappable look on touch screens */
+.row-link { cursor: pointer; }
+.table tbody tr.row-link:hover, .task.row-link:hover { background: light-dark(oklch(93.5% 0.012 165), oklch(22% 0.016 165)); }
+.row-link:focus-visible, .job-row:focus-visible, .person:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.table tbody tr:not(.row-link):hover { background: transparent; }
+@media (hover: none) {
+  .row-link td[data-span], .task.row-link .person { position: relative; }
+  .row-link td[data-span]::after, .task.row-link > app-person::after { content: "›"; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--text-3); line-height: 1; }
+  .task.row-link > app-person { position: relative; display: block; padding-right: 18px; }
+}
+
+/* Numbers line up in tables and stat tiles */
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stat .value, .funnel .r b, .jr-count b { font-variant-numeric: tabular-nums; }
+
+/* Room for names on Today: the buttons wrap under a narrow column instead of squeezing the name */
+.task { grid-template-columns: minmax(190px, 1fr) auto; }
+.task .actions { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+@media (max-width: 880px) {
+  .cand-table td .chip { white-space: normal; text-align: right; line-height: 1.25; }
+  .cand-table tr { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .cand-table td.num .row { flex-wrap: nowrap; }
+}
+.drawer-panel.under-cv { visibility: hidden; }
+.step-view h3 { font-size: 1.05rem; }
+
+/* ---- 30-rule pass (Part 1–2 additions) ---- */
+/* 1.1 no coloured side stripes */
+.table tr.is-overdue td:first-child, .table tr.is-new td:first-child { box-shadow: none !important; }
+/* 2.4 no uppercase eyebrow labels: sentence case, normal tracking */
+.nav-sep, .table th, .task-group, .cand-table th { text-transform: none !important; letter-spacing: 0 !important; }
+.table th { font-weight: 600; color: var(--text-2); }
+h3.task-group { margin: 0; padding: 14px 20px 4px; font-size: inherit; font-weight: 650; color: var(--text); display: flex; gap: 6px; }
+h3.task-group .faint { font-weight: 500; }
+.task-group::before { display: none !important; }
+.when { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; font-size: .85rem; }
+.jr-pace { font-size: .8rem; white-space: nowrap; }
+.mini-pipe .r > span { color: var(--text-2); }
+.upload-chip svg, .chip svg { width: 13px; height: 13px; }
+
+/* 1.7 / 1.10 one loading placeholder; content replaces it in place */
+.page-wait { display: none; }
+.sk { display: grid; gap: 14px; }
+.sk i { display: block; background: var(--surface-2); border-radius: 8px; animation: sk 1.4s ease-in-out infinite; }
+.sk-title { width: 260px; max-width: 70%; height: 34px; margin-top: 6px; }
+.sk-sub { width: 380px; max-width: 85%; height: 14px; }
+.sk-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.sk-tiles i { height: 92px; border-radius: var(--radius, 16px); background: var(--surface); }
+.sk-card { background: var(--surface); border-radius: var(--radius, 16px); padding: 8px 18px; }
+.sk-row { display: grid; grid-template-columns: 34px 1fr 90px; gap: 12px; align-items: center; padding: 12px 0; }
+.sk-row + .sk-row { border-top: 1px solid var(--line); }
+.sk-av { width: 34px; height: 34px; border-radius: 50% !important; }
+.sk-row span { display: grid; gap: 7px; }
+.sk-l1 { height: 12px; width: 45%; } .sk-l2 { height: 10px; width: 30%; } .sk-pill { height: 22px; border-radius: 99px !important; }
+.drawer-panel .sk-card { padding: 6px 16px; }
+@keyframes sk { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }
+@media (max-width: 880px) { .sk-tiles { grid-template-columns: 1fr 1fr; } }
+/* 3.10 alignment: dates and short values never wrap; stat tiles start at the same line */
+.cand-table td.hide-sm, .cand-table td:nth-child(3) { white-space: nowrap; }
+.card.stat { align-content: start; }
+.card.stat .label { margin-top: 0; }
+@media (max-width: 640px) {
+  .task { grid-template-columns: minmax(0, 1fr) !important; }
+  .task .actions { justify-content: flex-start; flex-wrap: wrap; }
+}

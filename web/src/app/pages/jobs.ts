@@ -12,7 +12,7 @@ import { Empty } from './common';
   selector: 'app-jobs',
   imports: [FormsModule, RouterLink, Icon, Empty],
   template: `
-  <div class="page-head"><div class="grow"><h1>Jobs</h1><p>Each open job has its own application link you can send on WhatsApp or email.</p></div>
+  <div class="page-head"><div class="grow"><h1>Jobs</h1></div>
     @if (isStaff()) { <button class="btn primary" (click)="edit()"><app-icon name="plus" />New job</button> }</div>
 
   <div class="jobs-tools">
@@ -26,15 +26,15 @@ import { Empty } from './common';
     <section class="card jobs-list">
       @for (j of list(); track j.id) {
         <button type="button" class="job-row" [class.sel]="sel()?.id === j.id" [class.dim]="j.status !== 'open'" (click)="open(j)">
-          <span class="jr-main"><b>{{ j.title }}</b><span class="faint">{{ j.department || '—' }} · {{ j.status === 'open' ? 'day ' + j.days_open + ' of ' + (j.target_days || 30) : j.status === 'filled' ? 'filled' : 'closed' }}</span></span>
-          <span class="jr-count"><b>{{ j.candidates }}</b><span class="faint">cand.</span>@if (j.new_count) { <span class="chip s-new">{{ j.new_count }} new</span> }</span>
-          <span [class]="'chip pace-' + j.pace?.key" [title]="j.pace?.why">{{ j.pace?.label }}</span>
+          <span class="jr-main"><b>{{ j.title }}</b><span class="faint">{{ j.department ? j.department + ', ' : '' }}{{ j.status === 'open' ? 'day ' + j.days_open + ' of ' + (j.target_days || 30) : j.status === 'filled' ? 'filled' : 'closed' }}</span></span>
+          <span class="jr-count">{{ j.candidates }} candidate{{ j.candidates === 1 ? '' : 's' }}{{ j.new_count ? ', ' + j.new_count + ' new' : '' }}</span>
+          @if (j.pace?.key === 'slow' || j.pace?.key === 'risk') { <span [class]="'chip pace-' + j.pace?.key" [title]="j.pace?.why">{{ j.pace?.label }}</span> }
+          @else { <span class="jr-pace faint" [title]="j.pace?.why">{{ j.pace?.label }}</span> }
           <app-icon name="arrow" class="jr-go" />
         </button>
       }
     </section>
-    <p class="faint pace-help">Pace compares how long a job has been open with its target time to fill, and how far its best candidate has got.
-      <b class="pace-dot ok"></b>On time <b class="pace-dot slow"></b>Slow <b class="pace-dot risk"></b>Can't fill on time. Point at a label to see why.</p>
+
   } @else if (jobs().length) { <div class="card"><app-empty text="No jobs match. Try another search or filter." icon="brief" /></div> }
   @else { <div class="card"><app-empty text="No jobs yet. Open your first job to get an application link." icon="brief" /></div> }
 
@@ -47,7 +47,7 @@ import { Empty } from './common';
           <button class="btn ghost icon" aria-label="Close" (click)="sel.set(null)"><app-icon name="x" /></button></div>
           <div class="row" style="margin-top:12px">
             <span [class]="'chip pace-' + j.pace?.key">{{ j.pace?.label }}</span>
-            <span class="chip" [class.green]="j.status === 'open'">{{ j.status === 'open' ? 'Open · ' + j.days_open + ' days' : j.status === 'filled' ? 'Filled' : 'Closed' }}</span>
+            <span class="faint">{{ j.status === 'open' ? 'Open ' + j.days_open + ' days' : j.status === 'filled' ? 'Filled' : 'Closed' }}</span>
           </div>
         </div>
         <div class="cd-body">
@@ -58,7 +58,7 @@ import { Empty } from './common';
           </section>
           <section class="card card-pad stack" style="gap:10px"><h3>Candidates</h3>
             <div class="row" style="font-size:.9rem">
-              <a routerLink="/candidates" [queryParams]="{ job: j.id, stage: '' }" (click)="sel.set(null)"><b>{{ j.candidates }}</b> candidates →</a>
+              <a routerLink="/candidates" [queryParams]="{ job: j.id, stage: '' }" (click)="sel.set(null)"><b>{{ j.candidates }}</b> candidates</a>
               @if (j.new_count) { <span class="chip s-new">{{ j.new_count }} new</span> }
               @if (j.pool_fit) { <a class="chip s-contacted" routerLink="/pool" [queryParams]="{ fit: j.id }" (click)="sel.set(null)" style="text-decoration:none">{{ j.pool_fit }} in pool fit</a> }
             </div>
@@ -67,7 +67,7 @@ import { Empty } from './common';
           @if (j.status === 'open') {
             <section class="card card-pad stack" style="gap:10px"><h3>Application link</h3>
               <div class="link-box"><span>{{ link(j.slug) }}</span>
-                <button class="btn sm" (click)="toasts.copy(link(j.slug), 'Link copied')"><app-icon name="copy" />Copy</button>
+                <button class="btn sm" (click)="toasts.copy(link(j.slug), 'Link copied')"><app-icon name="copy" />Copy link</button>
                 <a class="btn sm icon" title="Share on WhatsApp" [href]="share(j)" target="_blank" rel="noopener noreferrer"><app-icon name="chat" /></a></div>
             </section>
           }
@@ -94,8 +94,8 @@ import { Empty } from './common';
             @for (p of people(); track p.id) { <option [ngValue]="p.id">{{ p.name }}{{ p.role === 'manager' ? '' : ' (' + p.role + ')' }}</option> }</select></label>
         </div>
         <div class="grid-2">
-          <label class="field"><span>Salary from (THB/month)</span><input class="input" name="smin" inputmode="numeric" [(ngModel)]="f.salary_min"></label>
-          <label class="field"><span>Salary to (THB/month)</span><input class="input" name="smax" inputmode="numeric" [(ngModel)]="f.salary_max"></label>
+          <label class="field"><span>Salary from (฿ per month)</span><input class="input" name="smin" inputmode="numeric" [(ngModel)]="f.salary_min"></label>
+          <label class="field"><span>Salary to (฿ per month)</span><input class="input" name="smax" inputmode="numeric" [(ngModel)]="f.salary_max"></label>
         </div>
         <label class="field"><span>Target time to fill (days)</span><input class="input" name="target" type="number" min="1" max="365" inputmode="numeric" [(ngModel)]="f.target_days">
           <small class="faint">Used for the On time / Slow / Can't fill on time label. Usually 30.</small></label>
@@ -130,8 +130,8 @@ export class JobsPage {
   async load() { const l = await this.api.get('/jobs'); this.jobs.set(l); const s = this.sel(); if (s) this.sel.set(l.find((x: any) => x.id === s.id) ?? null); }
   link(slug: string) { return applyLink(this.api.session(), slug); }
   share(j: any) { return `https://wa.me/?text=${encodeURIComponent(`We're hiring a ${j.title}! Apply here: ${this.link(j.slug)}`)}`; }
-  meta(j: any) { return [j.department, j.manager_name && `Manager: ${j.manager_name}`, (j.salary_min || j.salary_max) && `${money(j.salary_min)} – ${money(j.salary_max)}`].filter(Boolean).join(' · '); }
-  edit(j: any = {}) { this.f = { id: j.id, title: j.title ?? '', department: j.department ?? '', hiring_manager_id: j.hiring_manager_id ?? null, salary_min: j.salary_min ?? '', salary_max: j.salary_max ?? '', skills: j.skills ?? '', target_days: j.target_days ?? 30 }; this.dlg().nativeElement.showModal(); }
+  meta(j: any) { return [j.department, j.manager_name && `Manager: ${j.manager_name}`, (j.salary_min || j.salary_max) && `${money(j.salary_min)} – ${money(j.salary_max)}`].filter(Boolean).join(', '); }
+  edit(j: any = {}) { this.f = { id: j.id, title: j.title ?? '', department: j.department ?? '', hiring_manager_id: j.hiring_manager_id ?? null, salary_min: j.salary_min ?? '', salary_max: j.salary_max ?? '', skills: j.skills ?? '', target_days: j.target_days ?? 30 }; this.sel.set(null); this.dlg().nativeElement.showModal(); }
   async saveJob() {
     try {
       const { id, ...body } = this.f;
@@ -140,6 +140,7 @@ export class JobsPage {
     } catch (e) { this.toasts.error(e); }
   }
   async del(j: any) {
+    this.sel.set(null);
     const text = j.candidates ? `Its ${j.candidates} candidate${j.candidates === 1 ? '' : 's'} will be kept and moved to the Talent pool. The application link will stop working.` : 'The application link will stop working. This cannot be undone.';
     if (!(await this.confirm.ask(`Delete the job “${j.title}”?`, text, 'Delete job'))) return;
     try { const r = await this.api.del(`/jobs/${j.id}`); this.toasts.show(r.moved ? `Job deleted — ${r.moved} moved to the Talent pool` : 'Job deleted'); this.sel.set(null); this.api.changed.update((n) => n + 1); this.load(); } catch (e) { this.toasts.error(e); }

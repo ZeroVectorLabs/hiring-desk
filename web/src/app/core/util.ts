@@ -8,15 +8,15 @@ export const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).m
 export const stageClass = (s = '') => 's-' + s.toLowerCase().replace(/\s+/g, '-');
 const asDate = (d: string) => new Date(d.length === 10 ? d + 'T00:00:00' : d);
 export const fmtDate = (d?: string | null) => d ? asDate(d).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-export const fmtShort = (d?: string | null) => d ? asDate(d).toLocaleDateString(currentLocale(), { day: 'numeric', month: 'short' }) : '—';
-export const fmtDateTime = (d?: string | null) => d ? asDate(d.length === 10 ? d + 'T09:00' : d).toLocaleString(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+// One date format everywhere (30 Dec 2026); there is no separate short or relative format.
+export const fmtShort = fmtDate;
+export const fmtDateTime = (d?: string | null) => { if (!d) return '—'; const x = asDate(d.length === 10 ? d + 'T09:00' : d);
+  return fmtDate(d) + ', ' + x.toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); };
+export const fmtMonth = (ym: string) => new Date(ym + '-15T12:00:00').toLocaleDateString(currentLocale(), { month: 'short', year: 'numeric' });
+export const pct = (n?: number | null) => n || n === 0 ? Math.round(n) + '%' : '—';
 export const money = (n?: number | null) => n || n === 0 ? '฿' + Number(n).toLocaleString('en-US') : '—';
-export function ago(iso: string) {
-  const s = (Date.now() - +new Date(iso)) / 1000;
-  if (s < 3600) return Math.max(1, Math.round(s / 60)) + 'm ago';
-  if (s < 86400) return Math.round(s / 3600) + 'h ago';
-  const d = Math.round(s / 86400); return d === 1 ? 'yesterday' : d + ' days ago';
-}
+/** Kept for existing callers: shows the date in the standard format (no "3 days ago"). */
+export function ago(iso: string) { return fmtDate(iso); }
 export function localDate(d = new Date()) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
 export function plusDays(n: number, from?: string) { const d = from ? new Date(from + 'T12:00:00') : new Date(); d.setDate(d.getDate() + n); return localDate(d); }
 export function waLink(phone: string | null | undefined, text: string) {

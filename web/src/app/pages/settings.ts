@@ -9,7 +9,7 @@ import { fmtDateTime } from '../core/util';
   selector: 'app-settings',
   imports: [FormsModule, Icon],
   template: `
-  <div class="page-head"><div class="grow"><h1>Settings</h1><p>Company details, privacy rules, reminders and who has access.</p></div></div>
+  <div class="page-head"><div class="grow"><h1>Settings</h1></div></div>
 
   @if (pending().length) {
     <section class="card" style="margin-bottom:16px;border-color:var(--accent)">
@@ -20,7 +20,7 @@ import { fmtDateTime } from '../core/util';
           <tr><td><b>{{ u.name }}</b></td><td class="muted">{{ u.email }}</td><td class="muted">{{ u.requested_note || '—' }}</td><td class="muted">{{ dt(u.created_at) }}</td>
             <td><select class="input sm" style="width:auto" #role><option value="manager">Hiring manager (own jobs)</option><option value="recruiter">Recruiter (all jobs)</option><option value="admin">Admin</option></select></td>
             <td class="num"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap">
-              <button class="btn sm primary" (click)="approve(u, role.value)"><app-icon name="check" />Approve</button>
+              <button class="btn sm" (click)="approve(u, role.value)"><app-icon name="check" />Approve</button>
               <button class="btn sm danger" (click)="decline(u)">Decline</button></div></td></tr>
         }</tbody>
       </table></div>
@@ -63,7 +63,7 @@ import { fmtDateTime } from '../core/util';
         <label class="field" style="flex:1 1 180px"><span>Name</span><input class="input" name="iname" required [(ngModel)]="ni.name"></label>
         <label class="field" style="flex:1 1 220px"><span>Work email</span><input class="input" name="iemail" type="email" email required [(ngModel)]="ni.email"></label>
         <label class="field" style="flex:0 1 180px"><span>Access</span><select class="input" name="irole" [(ngModel)]="ni.role"><option value="recruiter">HR staff</option><option value="admin">HR admin (+ settings)</option></select></label>
-        <button class="btn primary" [disabled]="!inv.valid"><app-icon name="plus" />Add</button>
+        <button class="btn primary" [disabled]="!inv.valid"><app-icon name="plus" />Add colleague</button>
       </form>
       @if (invites().length) {
         <div class="table-wrap"><table class="table"><thead><tr><th>Waiting to set up their login</th><th>Email</th><th>Access</th><th>Added</th><th></th></tr></thead>
@@ -169,7 +169,7 @@ const LABELS: Record<string, string> = {
 @Component({
   selector: 'app-audit',
   template: `
-  <div class="page-head"><div class="grow"><h1>Audit log</h1><p>Every sign-in, view, download and change of candidate data. Entries cannot be edited or deleted.</p></div></div>
+  <div class="page-head"><div class="grow"><h1>Audit log</h1><p>Every sign-in and every view or change of candidate data. Entries can't be edited or deleted.</p></div></div>
   <section class="card"><div class="table-wrap"><table class="table">
     <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
     <tbody>@for (r of rows(); track r.id) {

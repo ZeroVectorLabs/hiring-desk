@@ -1,3 +1,4 @@
+import { Drawer } from '../core/drawer';
 import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,7 +17,7 @@ import { UploadCvs } from './upload';
   imports: [FormsModule, Icon, Person, WaButton, Empty, UploadCvs],
   template: `
   <div class="page-head">
-    <div class="grow"><h1>Talent pool</h1><p>CVs you've kept for later. Mark which jobs each person fits, then move them into that job when you're ready.</p></div>
+    <div class="grow"><h1>Talent pool</h1><p>Mark which jobs each person fits, then move them into a job.</p></div>
     <app-upload-cvs (done)="load()" />
   </div>
   <div class="row" style="margin-bottom:14px">
@@ -34,12 +35,12 @@ import { UploadCvs } from './upload';
       <div class="table-wrap"><table class="table responsive">
         <thead><tr><th>Candidate</th><th>Fits these jobs</th><th class="hide-sm">Experience</th><th class="hide-sm">Added</th><th class="num"></th></tr></thead>
         <tbody>@for (c of list(); track c.id) {
-          <tr>
-            <td data-span><app-person [c]="c" [sub]="(c.tags || c.source) + (c.phone ? ' · ' + c.phone : '')" /></td>
+          <tr class="row-link" tabindex="0" (click)="rowOpen($event, c.id)" (keydown.enter)="rowOpen($event, c.id)">
+            <td data-span><app-person [c]="c" [sub]="(c.tags || c.source) + (c.phone ? ', ' + c.phone : '')" /></td>
             <td>
               <div class="row" style="gap:6px">
-                @for (f of c.fits; track f.job_id) { <span class="chip s-contacted">{{ f.title }}</span> }
-                <button class="btn sm ghost" (click)="editFits(c)">{{ c.fits.length ? 'Edit' : '+ Mark fit' }}</button>
+                @for (f of c.fits; track f.job_id) { <span class="chip">{{ f.title }}</span> }
+                <button class="btn sm ghost" (click)="editFits(c)">@if (!c.fits.length) { <app-icon name="plus" /> }{{ c.fits.length ? 'Edit fits' : 'Mark fit' }}</button>
               </div>
             </td>
             <td class="hide-sm muted">{{ c.experience || '—' }}</td>
@@ -66,7 +67,7 @@ import { UploadCvs } from './upload';
           }
         } @else { <p class="muted">No open jobs yet. Open a job first on the Jobs page.</p> }
       </div>
-      <div class="dlg-foot"><button class="btn" (click)="fitsDlg.close()">Cancel</button><button class="btn primary" (click)="saveFits(); fitsDlg.close()">Save</button></div>
+      <div class="dlg-foot"><button class="btn" (click)="fitsDlg.close()">Cancel</button><button class="btn primary" (click)="saveFits(); fitsDlg.close()">Save fits</button></div>
     }
   </dialog>
 
@@ -76,14 +77,16 @@ import { UploadCvs } from './upload';
       <div class="dlg-body">
         <p class="muted" style="font-size:.88rem">They'll appear in that job's candidates as <b>New</b>, and on your Today list to contact.</p>
         <select class="input" [(ngModel)]="moveJob">
-          @for (j of openJobs(); track j.id) { <option [value]="j.id">{{ j.title }}{{ isFit(c, j.id) ? '  ✓ fits' : '' }}</option> }
+          @for (j of openJobs(); track j.id) { <option [value]="j.id">{{ j.title }}{{ isFit(c, j.id) ? ' (fits)' : '' }}</option> }
         </select>
       </div>
-      <div class="dlg-foot"><button class="btn" (click)="moveDlg.close()">Cancel</button><button class="btn primary" [disabled]="!moveJob" (click)="move(); moveDlg.close()">Move</button></div>
+      <div class="dlg-foot"><button class="btn" (click)="moveDlg.close()">Cancel</button><button class="btn primary" [disabled]="!moveJob" (click)="move(); moveDlg.close()">Move to job</button></div>
     }
   </dialog>`,
 })
 export class PoolPage {
+  drawer = inject(Drawer);
+  rowOpen(e: Event, id: number) { if ((e.target as HTMLElement).closest('button, a, select, input, textarea, label, .person')) return; this.drawer.open(id); }
   private cf = inject(Confirm); private t2 = inject(T2);
   async del(c: any) {
     if (!(await this.cf.ask(`Delete ${c.full_name}?`, 'Their details, notes, history and CV will be permanently deleted. This cannot be undone.', 'Delete permanently'))) return;

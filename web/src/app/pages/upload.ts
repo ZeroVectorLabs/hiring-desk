@@ -18,7 +18,7 @@ interface Row { file: File; full_name: string; email: string; phone: string; exp
     <div class="dlg-body">
       <label class="drop" style="position:relative">
         <app-icon name="upload" /><b>{{ rows().length ? 'Add more CVs' : 'Choose CV files — pick many at once' }}</b>
-        <span class="faint" style="font-size:.8rem">PDF or Word · max 10 MB each · details are read from each CV automatically, on this computer</span>
+        <span class="faint" style="font-size:.8rem">PDF or Word, up to 10 MB each. Details are read from each CV on this computer.</span>
         <input type="file" multiple accept=".pdf,.doc,.docx" (change)="add($any($event.target).files); $any($event.target).value = ''">
       </label>
 
@@ -30,7 +30,7 @@ interface Row { file: File; full_name: string; email: string; phone: string; exp
               <td><input class="input sm" [(ngModel)]="r.full_name" [name]="'n' + i" required>
                 <div class="faint" style="font-size:.72rem;margin-top:3px">{{ r.file.name }}</div>
                 @if (r.reading) { <span class="chip" style="margin-top:4px">Reading CV…</span> }
-                @else if (r.found.length) { <span class="chip green" style="margin-top:4px" [title]="'Filled from the CV: ' + r.found.join(', ')">✓ Auto-filled {{ r.found.length }}</span> }
+                @else if (r.found.length) { <span class="chip green" style="margin-top:4px" [title]="'Filled from the CV: ' + r.found.join(', ')"><app-icon name="check" />Auto-filled {{ r.found.length }}</span> }
                 @else if (!r.readable) { <span class="chip amber" style="margin-top:4px" title="Scanned image or old .doc file — please type the details">Couldn't read — type details</span> }
               </td>
               <td><input class="input sm" style="min-width:130px" [(ngModel)]="r.phone" [name]="'p' + i" placeholder="optional"></td>
@@ -99,7 +99,7 @@ export class UploadCvs {
     this.busy.set(true);
     try {
       const r = await this.api.post('/candidates/upload', fd);
-      if (r.failed?.length) this.error.set('Not saved: ' + r.failed.join(' · '));
+      if (r.failed?.length) this.error.set('Not saved: ' + r.failed.join(', '));
       if (r.added) { this.toasts.show(`${r.added} CV${r.added === 1 ? '' : 's'} added${this.jobId ? '' : ' to the talent pool'}`); this.api.changed.update((n) => n + 1); this.done.emit(); }
       if (!r.failed?.length) this.dlg().nativeElement.close();
       else this.rows.update((rows) => rows.filter((row) => r.failed.some((f: string) => f.startsWith(row.full_name))));

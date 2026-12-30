@@ -13,7 +13,7 @@ import { UploadCvs } from './upload';
   selector: 'app-candidates',
   imports: [Icon, Person, StageSelect, WaButton, Empty, UploadCvs],
   template: `
-  <div class="page-head"><div class="grow"><h1>Candidates</h1><p>Everyone who applied, in one list. Click a name for details.</p></div>
+  <div class="page-head"><div class="grow"><h1>Candidates</h1></div>
     <span class="faint">{{ list().length }} candidate{{ list().length === 1 ? '' : 's' }}</span>
     @if (api.session()?.user?.role !== 'manager') { <app-upload-cvs [presetJob]="f().job" /> }</div>
   <div class="row" style="margin-bottom:14px">
@@ -34,8 +34,8 @@ import { UploadCvs } from './upload';
         <tbody>
           @for (c of list(); track c.id) {
             @let overdue = c.next_follow_up && c.next_follow_up < today && !['Hired','Rejected','Withdrawn','New'].includes(c.stage);
-            <tr [class.is-new]="c.stage === 'New'" [class.is-overdue]="overdue">
-              <td data-span><app-person [c]="c" [sub]="c.job_title + (c.phone ? ' · ' + c.phone : '')" /></td>
+            <tr class="row-link" tabindex="0" [class.is-new]="c.stage === 'New'" [class.is-overdue]="overdue" (click)="rowOpen($event, c.id)" (keydown.enter)="rowOpen($event, c.id)">
+              <td data-span><app-person [c]="c" [sub]="c.job_title + (c.phone ? ', ' + c.phone : '')" /></td>
               <td><app-stage-select [c]="c" />
                 @if (c.screen_outcome || c.screen_note) {
                   <button type="button" class="screen-line" [class.stop]="c.screen_outcome === 'stop'" [title]="c.screen_note || ''" (click)="drawer.open(c.id)">
@@ -45,8 +45,10 @@ import { UploadCvs } from './upload';
                 }
               </td>
               <td>
-                @if (c.next_follow_up) { <span class="chip" [class.red]="overdue" [class.amber]="c.next_follow_up === today">{{ overdue ? 'Overdue · ' + short(c.next_follow_up) : c.next_follow_up === today ? 'Today' : short(c.next_follow_up) }}</span> }
-                @else if (c.stage === 'New') { <span class="chip s-new">Not contacted</span> } @else { <span class="faint">—</span> }
+                @if (overdue) { <span class="chip red">Overdue, {{ short(c.next_follow_up) }}</span> }
+                @else if (c.next_follow_up === today) { <span class="chip amber">Today</span> }
+                @else if (c.next_follow_up) { {{ short(c.next_follow_up) }} }
+                @else if (c.stage === 'New') { <span class="faint">Not contacted</span> } @else { <span class="faint">—</span> }
               </td>
               <td class="hide-sm">{{ c.source }}</td>
               <td class="hide-sm muted">{{ c.experience }}</td>
@@ -67,6 +69,7 @@ export class CandidatesPage {
     try { await this.api.del(`/candidates/${c.id}`); this.t2.show('Candidate deleted'); this.api.changed.update((n) => n + 1); } catch (e) { this.t2.error(e); }
   }
   api = inject(Api); private route = inject(ActivatedRoute); private router = inject(Router); drawer = inject(Drawer);
+  rowOpen(e: Event, id: number) { if ((e.target as HTMLElement).closest('button, a, select, input, textarea, label, .person, app-stage-select')) return; this.drawer.open(id); }
   today = localDate(); short = fmtShort; ago = ago;
   jobs = signal<any[]>([]); list = signal<any[]>([]);
   f = signal({ q: '', job: '', stage: 'active', source: '' });

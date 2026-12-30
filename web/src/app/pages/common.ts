@@ -25,7 +25,7 @@ export class StageSelect {
     const sel = e.target as HTMLSelectElement; const next = sel.value;
     try {
       const upd = await this.api.patch(`/candidates/${this.c().id}`, { stage: next });
-      this.toasts.show(`${firstName(this.c().full_name)} → ${next}`);
+      this.toasts.show(`${firstName(this.c().full_name)} moved to ${next}`);
       this.api.changed.update((n) => n + 1);
       this.changed.emit(upd);
     } catch (err) { sel.value = this.stage(); this.toasts.error(err); }
@@ -65,3 +65,17 @@ export class WaButton {
   template: `<div class="empty"><app-icon [name]="icon()" /><div>{{ text() }}</div></div>`,
 })
 export class Empty { text = input(''); icon = input('inbox'); }
+
+/** The one loading placeholder: same shape on every screen, replaced in place by the content. */
+@Component({
+  selector: 'app-skeleton',
+  template: `<div class="sk" role="status" aria-label="Loading">
+    @if (kind() === 'page') { <i class="sk-title"></i><i class="sk-sub"></i>
+      <div class="sk-tiles"><i></i><i></i><i></i><i></i></div> }
+    <div class="sk-card">@for (r of rowsArr(); track $index) { <div class="sk-row"><i class="sk-av"></i><span><i class="sk-l1"></i><i class="sk-l2"></i></span><i class="sk-pill"></i></div> }</div>
+  </div>`,
+})
+export class Skeleton {
+  kind = input<'page' | 'rows'>('page'); rows = input(6);
+  rowsArr = computed(() => Array.from({ length: this.rows() }));
+}

@@ -33,6 +33,15 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string[]][] = [
   [/^with (.+)$/, (m) => W(`กับ ${m[1]}`, `ກັບ ${m[1]}`)],
   [/^Save (\d+) CVs?$/, (m) => W(`บันทึก CV ${m[1]} ไฟล์`, `ບັນທຶກ CV ${m[1]} ໄຟລ໌`)],
   [/^Apply for (.+)$/, (m) => W(`สมัครตำแหน่ง ${m[1]}`, `ສະໝັກຕຳແໜ່ງ ${m[1]}`)],
+  [/^Overdue, (.+)$/, (m) => W(`เลยกำหนด ${m[1]}`, `ກາຍກຳນົດ ${m[1]}`)],
+  [/^Open (\d+) days$/, (m) => W(`เปิดรับ ${m[1]} วัน`, `ເປີດຮັບ ${m[1]} ວັນ`)],
+  [/^(\d+) more in the talent pool$/, (m) => W(`อีก ${m[1]} คนในคลังผู้สมัคร`, `ອີກ ${m[1]} ຄົນໃນຄັງຜູ້ສະໝັກ`)],
+  [/^, (\d+) new$/, (m) => W(`, ใหม่ ${m[1]}`, `, ໃໝ່ ${m[1]}`)],
+  [/^(.+), day (\d+) of (\d+)$/, (m) => W(`${m[1]}, วันที่ ${m[2]} จาก ${m[3]}`, `${m[1]}, ມື້ທີ ${m[2]} ຈາກ ${m[3]}`)],
+  [/^day (\d+) of (\d+)$/, (m) => W(`วันที่ ${m[1]} จาก ${m[2]}`, `ມື້ທີ ${m[1]} ຈາກ ${m[2]}`)],
+  [/^Apply to (.+)$/, (m) => W(`สมัครงานกับ ${m[1]}`, `ສະໝັກວຽກກັບ ${m[1]}`)],
+  [/^PDF or Word, up to (\d+) MB$/, (m) => W(`PDF หรือ Word ไม่เกิน ${m[1]} MB`, `PDF ຫຼື Word ບໍ່ເກີນ ${m[1]} MB`)],
+  [/^Auto-filled (\d+)$/, (m) => W(`กรอกให้ ${m[1]} ช่อง`, `ຕື່ມໃຫ້ ${m[1]} ຊ່ອງ`)],
   [/^✓ Auto-filled (\d+)$/, (m) => W(`✓ กรอกให้ ${m[1]} ช่อง`, `✓ ຕື່ມໃຫ້ ${m[1]} ຊ່ອງ`)],
   [/^Fits: (.+)$/, (m) => W(`เหมาะกับ: ${m[1]}`, `ເໝາະກັບ: ${m[1]}`)],
   [/^Job: (.+)$/, (m) => W(`ตำแหน่ง: ${m[1]}`, `ຕຳແໜ່ງ: ${m[1]}`)],
@@ -45,7 +54,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string[]][] = [
     W(`ผู้สมัคร ${m[1]} คนจะถูกย้ายไปคลังผู้สมัคร ลิงก์สมัครจะใช้ไม่ได้`, `ຜູ້ສະໝັກ ${m[1]} ຄົນຈະຖືກຍ້າຍໄປຄັງຜູ້ສະໝັກ ລິ້ງສະໝັກຈະໃຊ້ບໍ່ໄດ້`)],
   [/^Move (.+) to a job$/, (m) => W(`ย้าย ${m[1]} เข้าตำแหน่ง`, `ຍ້າຍ ${m[1]} ເຂົ້າຕຳແໜ່ງ`)],
   [/^(\d+) CVs? added( to the talent pool)?$/, (m) => W(`เพิ่ม CV ${m[1]} ไฟล์แล้ว`, `ເພີ່ມ CV ${m[1]} ໄຟລ໌ແລ້ວ`)],
-  [/^(.+) → (New|Contacted|Interview scheduled|Interviewed|Offer sent|Hired|Rejected|Withdrawn)$/, (m) => DICT[m[2]].map((s) => `${m[1]} → ${s}`)],
+  [/^(.+) → (New|Contacted|Phone screening|Interview scheduled|Interviewed|Offer sent|Hired|Rejected|Withdrawn)$/, (m) => DICT[m[2]].map((s) => `${m[1]} → ${s}`)],
+  [/^(.+) moved to (New|Contacted|Phone screening|Interview scheduled|Interviewed|Offer sent|Hired|Rejected|Withdrawn)$/, (m) => DICT[m[2]].map((s, i) => i ? `${m[1]} ຍ້າຍໄປ ${s}` : `${m[1]} ย้ายไป ${s}`)],
+  [/^(\d+) candidates?$/, (m) => W(`ผู้สมัคร ${m[1]} คน`, `ຜູ້ສະໝັກ ${m[1]} ຄົນ`)],
 ];
 function ago(s: string, i: number) {
   const m = s.match(/^(\d+)(m|h| days)/);
