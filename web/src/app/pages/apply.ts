@@ -29,7 +29,7 @@ import { LangSwitch } from '../core/i18n';
       <form class="stack" style="gap:18px" (ngSubmit)="submit()" #form="ngForm">
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website">
         <section class="card apply-card"><h2><span class="n">1</span>The job</h2>
-          @if (job()) { <div class="link-box" style="font-family:var(--font);font-size:1rem;border-style:solid"><b>{{ job().title }}</b>@if (job().department) { <span class="faint">, {{ job().department }}</span> }</div> }
+          @if (job()) { <div class="link-box" style="font-family:var(--font);font-size:var(--fs-head);border-style:solid"><b>{{ job().title }}</b>@if (job().department) { <span class="faint">, {{ job().department }}</span> }</div> }
           @else { <label class="field"><span>Position you are applying for <em>*</em></span><select class="input" name="job" required [(ngModel)]="f.job">
             <option value="">Choose a position</option>@for (j of info().jobs; track j.id) { <option [value]="j.slug">{{ j.title }}</option> }</select></label> }
         </section>
@@ -53,16 +53,16 @@ import { LangSwitch } from '../core/i18n';
         <section class="card apply-card"><h2><span class="n">3</span>Your CV</h2>
           <label class="drop" [class.over]="over()" (dragover)="$event.preventDefault(); over.set(true)" (dragleave)="over.set(false)" (drop)="onDrop($event)">
             <app-icon name="file" /><b>{{ file() ? file()!.name + ' (' + (file()!.size / 1048576).toFixed(1) + ' MB)' : 'Tap to upload your CV' }}</b>
-            <span class="faint" style="font-size:.8rem">PDF or Word, up to {{ info().max_upload_mb }} MB</span>
+            <span class="faint" style="font-size:var(--fs-small)">PDF or Word, up to {{ info().max_upload_mb }} MB</span>
             <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" (change)="file.set($any($event.target).files[0] ?? null)">
           </label>
-          <p class="faint" style="font-size:.8rem">Please do not include your ID card number, photo of your ID, or health information in your CV.</p>
+          <p class="faint" style="font-size:var(--fs-small)">Please do not include your ID card number, photo of your ID, or health information in your CV.</p>
         </section>
 
         <label class="consent"><input type="checkbox" name="consent" required [(ngModel)]="f.consent"><span>{{ info().consent_text }}</span></label>
         @if (error()) { <div class="chip red" role="alert" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</div> }
-        <button class="btn primary" style="height:48px;font-size:1rem" [disabled]="busy()">{{ busy() ? 'Sending…' : 'Send application' }}</button>
-        <p class="faint" style="font-size:.78rem;text-align:center;display:flex;gap:6px;justify-content:center;align-items:center"><app-icon name="shield" />Your details are sent securely and only the hiring team can see them.</p>
+        <button class="btn primary" style="height:48px;font-size:var(--fs-head)" [disabled]="busy()">{{ busy() ? 'Sending…' : 'Send application' }}</button>
+        <p class="faint" style="font-size:var(--fs-small);text-align:center;display:flex;gap:6px;justify-content:center;align-items:center"><app-icon name="shield" />Your details are sent securely and only the hiring team can see them.</p>
       </form>
     }
   </main>`,

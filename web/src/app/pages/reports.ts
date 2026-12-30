@@ -34,7 +34,7 @@ const COLORS: Record<string, string> = { New: 'var(--sky)', Contacted: 'var(--ac
       <div class="legend"><span><i style="background:var(--accent)"></i>Applied through the form</span><span><i style="background:var(--violet)"></i>Uploaded by HR</span></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>Month</th><th class="num">CVs</th><th class="num">Applied</th><th class="num">Uploaded by HR</th><th class="num">Kept in talent pool now</th><th class="num">Hired</th></tr></thead>
         <tbody>@for (m of monthsDesc(); track m.month) { <tr><td>{{ monthLabel(m.month) }}</td><td class="num"><b>{{ m.cvs }}</b></td><td class="num">{{ m.applied }}</td><td class="num">{{ m.uploaded }}</td><td class="num">{{ m.in_pool_now }}</td><td class="num">{{ m.hired }}</td></tr> }</tbody></table></div>
-      <p class="faint" style="font-size:.8rem;padding:0 18px 14px">To keep a CV for later jobs, open the candidate and choose <b>Keep for later jobs</b>. It moves to the Talent pool, where you mark which jobs they fit.</p>
+      <p class="faint" style="font-size:var(--fs-small);padding:0 18px 14px">To keep a CV for later jobs, open the candidate and choose <b>Keep for later jobs</b>. It moves to the Talent pool, where you mark which jobs they fit.</p>
     </section>
 
     <section class="card"><div class="card-head"><h2>Hiring funnel</h2><span class="hint">Reached each step</span></div>

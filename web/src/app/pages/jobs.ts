@@ -43,7 +43,7 @@ import { Empty } from './common';
       <div class="drawer-backdrop" (click)="sel.set(null)"></div>
       <div class="drawer-panel" role="dialog" aria-modal="true" [attr.aria-label]="j.title">
         <div class="cd-head"><div class="top">
-          <div style="min-width:0;flex:1"><h2 style="font-size:1.25rem">{{ j.title }}</h2><div class="muted" style="font-size:.88rem">{{ meta(j) }}</div></div>
+          <div style="min-width:0;flex:1"><h2 style="font-size:var(--fs-head)">{{ j.title }}</h2><div class="muted" style="font-size:var(--fs-body)">{{ meta(j) }}</div></div>
           <button class="btn ghost icon" aria-label="Close" (click)="sel.set(null)"><app-icon name="x" /></button></div>
           <div class="row" style="margin-top:12px">
             <span [class]="'chip pace-' + j.pace?.key">{{ j.pace?.label }}</span>
@@ -52,17 +52,17 @@ import { Empty } from './common';
         </div>
         <div class="cd-body">
           <section class="card card-pad stack" style="gap:10px"><h3>How it's filling</h3>
-            <p class="muted" style="font-size:.88rem">{{ j.pace?.why }}</p>
+            <p class="muted" style="font-size:var(--fs-body)">{{ j.pace?.why }}</p>
             @if (j.status === 'open') { <div class="pace-bar"><i [style.width.%]="min(100, j.days_open / (j.target_days || 30) * 100)" [class]="j.pace?.key"></i></div>
-              <div class="faint" style="font-size:.78rem">Target: filled within {{ j.target_days || 30 }} days of opening. Change it with Edit.</div> }
+              <div class="faint" style="font-size:var(--fs-small)">Target: filled within {{ j.target_days || 30 }} days of opening. Change it with Edit.</div> }
           </section>
           <section class="card card-pad stack" style="gap:10px"><h3>Candidates</h3>
-            <div class="row" style="font-size:.9rem">
+            <div class="row" style="font-size:var(--fs-body)">
               <a routerLink="/candidates" [queryParams]="{ job: j.id, stage: '' }" (click)="sel.set(null)"><b>{{ j.candidates }}</b> candidates</a>
               @if (j.new_count) { <span class="chip s-new">{{ j.new_count }} new</span> }
               @if (j.pool_fit) { <a class="chip s-contacted" routerLink="/pool" [queryParams]="{ fit: j.id }" (click)="sel.set(null)" style="text-decoration:none">{{ j.pool_fit }} in pool fit</a> }
             </div>
-            <div class="faint" style="font-size:.82rem">Opened {{ date(j.opened_at) }}</div>
+            <div class="faint" style="font-size:var(--fs-small)">Opened {{ date(j.opened_at) }}</div>
           </section>
           @if (j.status === 'open') {
             <section class="card card-pad stack" style="gap:10px"><h3>Application link</h3>
@@ -71,7 +71,7 @@ import { Empty } from './common';
                 <a class="btn sm icon" title="Share on WhatsApp" [href]="share(j)" target="_blank" rel="noopener noreferrer"><app-icon name="chat" /></a></div>
             </section>
           }
-          @if (j.skills) { <section class="card card-pad"><h3 style="margin-bottom:8px">Must-have skills</h3><p class="muted" style="font-size:.88rem;white-space:pre-line">{{ j.skills }}</p></section> }
+          @if (j.skills) { <section class="card card-pad"><h3 style="margin-bottom:8px">Must-have skills</h3><p class="muted" style="font-size:var(--fs-body);white-space:pre-line">{{ j.skills }}</p></section> }
           @if (isStaff()) {
             <div class="row"><button class="btn" (click)="edit(j)"><app-icon name="edit" />Edit</button>
               <button class="btn ghost" (click)="setStatus(j, j.status === 'open' ? 'closed' : 'open')">{{ j.status === 'open' ? 'Close job' : 'Reopen' }}</button>

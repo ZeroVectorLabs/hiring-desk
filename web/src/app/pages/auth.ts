@@ -23,12 +23,12 @@ const FRAME_TOP = `<div class="row"><div class="brand-mark"><svg viewBox="0 0 10
       <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
       @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
       <button class="btn primary" style="height:42px" [disabled]="busy()">Sign in</button>
-      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:.9rem">First time? <a routerLink="/register">Set up your login</a><br><span class="faint" style="font-size:.8rem">Your HR admin must add your email first.</span></p> }
-      @else if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:.9rem">New here? <a routerLink="/register">Create an account</a></p> }
-      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:.85rem"><a href="" (click)="$event.preventDefault(); forgot()">Forgot password?</a></p> }
+      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:var(--fs-body)">First time? <a routerLink="/register">Set up your login</a><br><span class="faint" style="font-size:var(--fs-small)">Your HR admin must add your email first.</span></p> }
+      @else if (api.session()?.registrationOpen) { <p class="muted" style="text-align:center;font-size:var(--fs-body)">New here? <a routerLink="/register">Create an account</a></p> }
+      @if (api.session()?.backend === 'supabase') { <p class="muted" style="text-align:center;font-size:var(--fs-body)"><a href="" (click)="$event.preventDefault(); forgot()">Forgot password?</a></p> }
       @if (info()) { <div class="callout info"><app-icon name="mail" /><div>{{ info() }}</div></div> }
     </form>
-    <p class="faint" style="font-size:.78rem;display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
+    <p class="faint" style="font-size:var(--fs-small);display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
   </div></div>`,
 })
 export class LoginPage {
@@ -64,7 +64,7 @@ export class LoginPage {
         <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password2"></label>
         @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
         <button class="btn primary" style="height:42px" [disabled]="busy()">Create my login</button>
-        <p class="muted" style="text-align:center;font-size:.9rem">Already set up? <a routerLink="/login">Sign in</a></p>
+        <p class="muted" style="text-align:center;font-size:var(--fs-body)">Already set up? <a routerLink="/login">Sign in</a></p>
       </form>
     } @else if (!api.session()?.registrationOpen) {
       <div><h1>Registration is closed</h1><p class="muted" style="margin-top:6px">Ask your HR administrator to create an account for you.</p></div>
@@ -84,10 +84,10 @@ export class LoginPage {
         <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="f.password2"></label>
         @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
         <button class="btn primary" style="height:42px" [disabled]="busy()">Request access</button>
-        <p class="muted" style="text-align:center;font-size:.9rem">Already have an account? <a routerLink="/login">Sign in</a></p>
+        <p class="muted" style="text-align:center;font-size:var(--fs-body)">Already have an account? <a routerLink="/login">Sign in</a></p>
       </form>
     }
-    <p class="faint" style="font-size:.78rem;display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
+    <p class="faint" style="font-size:var(--fs-small);display:flex;gap:6px;align-items:center"><app-icon name="shield" />Candidate data is encrypted and every access is logged.</p>
   </div></div>`,
 })
 export class RegisterPage {
@@ -150,7 +150,7 @@ export class SetupPage {
         <label class="field"><span>Repeat password</span><input class="input" name="password2" type="password" minlength="12" autocomplete="new-password" required [(ngModel)]="pw2"></label>
         @if (error()) { <p class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</p> }
         <button class="btn primary" style="height:42px">Save new password</button>
-        <a routerLink="/login" class="muted" style="text-align:center;font-size:.9rem">Back to sign in</a>
+        <a routerLink="/login" class="muted" style="text-align:center;font-size:var(--fs-body)">Back to sign in</a>
       </form>
     }
   </div></div>`,

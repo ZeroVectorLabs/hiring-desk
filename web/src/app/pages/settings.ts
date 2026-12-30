@@ -32,14 +32,14 @@ import { fmtDateTime } from '../core/util';
     <section class="card card-pad stack"><h2>Company &amp; privacy</h2>
       <label class="field"><span>Company name</span><input class="input" [(ngModel)]="st.company_name"></label>
       <label class="field"><span>Keep data of people not hired for (months)</span><input class="input" type="number" min="1" max="60" [(ngModel)]="st.retention_months"></label>
-      <p class="faint" style="font-size:.8rem">After this period without activity, candidates who were not hired are anonymised automatically: name, contacts, notes and CV are deleted; anonymous numbers stay for reports.</p>
+      <p class="faint" style="font-size:var(--fs-small)">After this period without activity, candidates who were not hired are anonymised automatically: name, contacts, notes and CV are deleted; anonymous numbers stay for reports.</p>
       @if (!online()) {
         <label class="row" style="font-weight:560"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--accent)" [(ngModel)]="st.registration_open">Allow people to request an account (sign-up page)</label>
         <label class="field"><span>Only allow these email domains</span><input class="input" placeholder="e.g. siamsupply.co.th (leave empty to allow any email)" [(ngModel)]="st.allowed_domains"></label>
-        <p class="faint" style="font-size:.8rem">New accounts can see nothing until you approve them here and pick their role. Sign-up link: {{ signup }}</p>
+        <p class="faint" style="font-size:var(--fs-small)">New accounts can see nothing until you approve them here and pick their role. Sign-up link: {{ signup }}</p>
       }
       <label class="field"><span>Consent text shown on the application form</span><textarea class="input" style="min-height:140px" [(ngModel)]="st.consent_text_raw"></textarea></label>
-      <p class="faint" style="font-size:.8rem">Current version: {{ st.consent_version }}. Changing the wording creates a new version; each candidate's record keeps the version they agreed to.</p>
+      <p class="faint" style="font-size:var(--fs-small)">Current version: {{ st.consent_version }}. Changing the wording creates a new version; each candidate's record keeps the version they agreed to.</p>
       <div class="row"><button class="btn primary" (click)="saveSettings()">Save settings</button><button class="btn ghost" (click)="retention()">Run retention check now</button></div>
     </section>
 
@@ -52,7 +52,7 @@ import { fmtDateTime } from '../core/util';
       </div>
       @if (online()) { <div class="callout info"><app-icon name="mail" /><div>Email/Teams reminders run in the server version. In this online version, the Today page (and its red badge) is your daily reminder.</div></div> }
       @else if (!r()?.email && !r()?.teams) { <div class="callout info"><app-icon name="mail" /><div>Your IT contact adds the Outlook (SMTP) or Teams webhook details to the .env file once. Until then, the Today page is your reminder.</div></div> }
-      <div class="field"><span>Preview of today’s message</span><pre class="input" style="height:auto;white-space:pre-wrap;font-family:var(--mono);font-size:.78rem;padding:12px;max-height:220px;overflow:auto">{{ digest() }}</pre></div>
+      <div class="field"><span>Preview of today’s message</span><pre class="input" style="height:auto;white-space:pre-wrap;font-family:var(--mono);font-size:var(--fs-small);padding:12px;max-height:220px;overflow:auto">{{ digest() }}</pre></div>
       <div><button class="btn sm" [disabled]="!r()?.email && !r()?.teams" (click)="send()">Send now</button></div>
     </section>
 
@@ -70,7 +70,7 @@ import { fmtDateTime } from '../core/util';
           <tbody>@for (i of invites(); track i.email) { <tr><td><b>{{ i.name }}</b></td><td class="muted">{{ i.email }}</td><td>{{ i.role === 'admin' ? 'HR admin' : 'HR staff' }}</td><td class="muted">{{ dt(i.invited_at) }}</td>
             <td class="num"><button class="btn sm ghost" (click)="toasts.copy(inviteText(i), 'Message copied')"><app-icon name="copy" />Copy message</button> <button class="btn sm danger" (click)="uninvite(i)">Remove</button></td></tr> }</tbody></table></div>
       }
-      <p class="faint" style="font-size:.8rem;padding:0 20px 16px">Then send them this link: <b>{{ setupLink }}</b> — they use the same email and choose their own password.</p>
+      <p class="faint" style="font-size:var(--fs-small);padding:0 20px 16px">Then send them this link: <b>{{ setupLink }}</b> — they use the same email and choose their own password.</p>
     </section>
     }
     <section class="card wide">
@@ -100,7 +100,7 @@ import { fmtDateTime } from '../core/util';
         <label class="field"><span>Role</span><select class="input" name="role" [(ngModel)]="nu.role">
           <option value="manager">Hiring manager — sees only their own jobs</option><option value="recruiter">Recruiter — sees all jobs</option><option value="admin">Admin — everything incl. settings</option></select></label>
         <label class="field"><span>Temporary password (12+ characters)</span><input class="input" name="password" minlength="12" required autocomplete="off" [(ngModel)]="nu.password"></label>
-        <p class="faint" style="font-size:.8rem">Give the password to the person in person or by phone, not in the same message as the link.</p>
+        <p class="faint" style="font-size:var(--fs-small)">Give the password to the person in person or by phone, not in the same message as the link.</p>
       </div>
       <div class="dlg-foot"><button type="button" class="btn" (click)="add.close()">Cancel</button><button class="btn primary" [disabled]="!af.valid">Add user</button></div>
     </form>
@@ -177,7 +177,7 @@ const LABELS: Record<string, string> = {
         <td>@if (r.user_email) { {{ r.user_email }} } @else { <span class="faint">{{ r.action === 'candidate.applied' ? 'Candidate (public form)' : '—' }}</span> }</td>
         <td><span class="chip" [class.red]="r.action.includes('failed') || r.action.includes('erased')">{{ label(r.action) }}</span></td>
         <td class="muted">{{ r.entity ? r.entity + (r.entity_id ? ' #' + r.entity_id : '') : '' }}</td>
-        <td class="faint" style="font-family:var(--mono);font-size:.75rem;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.detail }}</td></tr>
+        <td class="faint" style="font-family:var(--mono);font-size:var(--fs-small);max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.detail }}</td></tr>
     }</tbody>
   </table></div></section>`,
 })

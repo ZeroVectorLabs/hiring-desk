@@ -22,8 +22,8 @@ import { StageSelect } from './common';
         <div class="cd-head">
           <div class="top">
             <div class="avatar">{{ ini(c.full_name) }}</div>
-            <div style="min-width:0;flex:1"><h2 style="font-size:1.25rem">{{ c.full_name }}</h2>
-              <div class="muted" style="font-size:.88rem">{{ c.job_title }}, {{ c.in_pool || c.consent_version === 'staff-upload' ? 'added' : 'applied' }} {{ date(c.applied_at) }} via {{ c.source }}</div></div>
+            <div style="min-width:0;flex:1"><h2 style="font-size:var(--fs-head)">{{ c.full_name }}</h2>
+              <div class="muted" style="font-size:var(--fs-body)">{{ c.job_title }}, {{ c.in_pool || c.consent_version === 'staff-upload' ? 'added' : 'applied' }} {{ date(c.applied_at) }} via {{ c.source }}</div></div>
             <button class="btn ghost icon" aria-label="Close" (click)="drawer.close()"><app-icon name="x" /></button>
           </div>
           <div class="row" style="margin-top:14px">
@@ -70,14 +70,14 @@ import { StageSelect } from './common';
               <div class="row"><h3 class="grow">Phone screen result</h3>
                 @if (c.screen_outcome === 'continue') { <span class="chip pace-ok">Continued</span> }
                 @if (c.screen_outcome === 'stop') { <span class="chip pace-risk">Not continued</span> }
-                @if (c.screen_at) { <span class="faint" style="font-size:.8rem">{{ dt(c.screen_at) }}</span> }</div>
+                @if (c.screen_at) { <span class="faint" style="font-size:var(--fs-small)">{{ dt(c.screen_at) }}</span> }</div>
               <textarea class="input" rows="2" maxlength="1000" [(ngModel)]="screenNote" [placeholder]="screenPh"></textarea>
               @if (!c.screen_outcome) {
                 <div class="row">
                   <button class="btn primary" (click)="screenDecide('continue')"><app-icon name="check" />Continue to interview</button>
                   <button class="btn danger" (click)="screenDecide('stop')"><app-icon name="x" />Don't continue</button>
                 </div>
-                <div class="faint" style="font-size:.78rem">Continue moves them to <b>Interview scheduled</b>. Don't continue moves them to <b>Rejected</b>; you can still keep their CV for later jobs.</div>
+                <div class="faint" style="font-size:var(--fs-small)">Continue moves them to <b>Interview scheduled</b>. Don't continue moves them to <b>Rejected</b>; you can still keep their CV for later jobs.</div>
               } @else {
                 <div class="row">
                   <button class="btn sm" [disabled]="screenNote === (c.screen_note || '')" (click)="save({ screen_note: screenNote }, 'Result saved')">Save result</button>
@@ -96,8 +96,8 @@ import { StageSelect } from './common';
 
           @if (c.fits?.length || c.tags) {
             <section class="card card-pad"><h3 style="margin-bottom:10px">Talent pool</h3>
-              @if (c.tags) { <p class="muted" style="font-size:.88rem;margin-bottom:8px">Skills / notes: {{ c.tags }}</p> }
-              <div class="row" style="gap:6px"><span class="faint" style="font-size:.8rem">Fits:</span>@for (f of c.fits; track f.job_id) { <span class="chip s-contacted">{{ f.title }}</span> } @empty { <span class="faint">not marked yet</span> }</div>
+              @if (c.tags) { <p class="muted" style="font-size:var(--fs-body);margin-bottom:8px">Skills / notes: {{ c.tags }}</p> }
+              <div class="row" style="gap:6px"><span class="faint" style="font-size:var(--fs-small)">Fits:</span>@for (f of c.fits; track f.job_id) { <span class="chip s-contacted">{{ f.title }}</span> } @empty { <span class="faint">not marked yet</span> }</div>
             </section>
           }
           <section class="card card-pad"><h3 style="margin-bottom:12px">Details</h3>
@@ -117,7 +117,7 @@ import { StageSelect } from './common';
             <label class="field"><span>Interview date &amp; time</span><input class="input" #ivInput type="datetime-local" [value]="ivValue()" (change)="save({ interview_at: $any($event.target).value }, 'Interview time saved')"></label>
             @if (c.screen_at || c.interview_at) {
               <div class="reminders">
-                <div class="faint" style="font-size:.8rem">Reminders on your phone: add to your calendar and it alerts you 30 minutes before.</div>
+                <div class="faint" style="font-size:var(--fs-small)">Reminders on your phone: add to your calendar and it alerts you 30 minutes before.</div>
                 <div class="row">
                   @if (c.screen_at) { <button class="btn sm" (click)="addToCalendar('Phone screen')"><app-icon name="calendar" />Phone screen to calendar</button> }
                   @if (c.interview_at) { <button class="btn sm" (click)="addToCalendar('Interview')"><app-icon name="calendar" />Interview to calendar</button> }
@@ -131,7 +131,7 @@ import { StageSelect } from './common';
           </section>
 
           <section class="card card-pad stack">
-            <div class="row"><h3>Notes</h3><span class="spacer"></span><span class="faint" style="font-size:.76rem">Encrypted. No ID numbers or health information.</span></div>
+            <div class="row"><h3>Notes</h3><span class="spacer"></span><span class="faint" style="font-size:var(--fs-small)">Encrypted. No ID numbers or health information.</span></div>
             <textarea class="input" placeholder="Phone screen notes, salary discussion, impressions…" [(ngModel)]="notes"></textarea>
             <div><button class="btn sm" (click)="save({ notes: notes }, 'Notes saved')">Save notes</button></div>
           </section>
@@ -150,7 +150,7 @@ import { StageSelect } from './common';
 
           @if (isStaff()) {
             <section class="card card-pad stack"><h3>Privacy (PDPA)</h3>
-              <p class="muted" style="font-size:.86rem">If the candidate asks to see or delete their data, use these buttons. Deleting removes them and their CV permanently.</p>
+              <p class="muted" style="font-size:var(--fs-body)">If the candidate asks to see or delete their data, use these buttons. Deleting removes them and their CV permanently.</p>
               <div class="row">
                 <button class="btn sm" (click)="api.download('/candidates/' + c.id + '/export', 'candidate-data.json')"><app-icon name="download" />Export their data</button>
                 <button class="btn sm danger" (click)="del()"><app-icon name="trash" />Delete candidate &amp; CV</button>

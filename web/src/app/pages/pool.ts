@@ -75,7 +75,7 @@ import { UploadCvs } from './upload';
     @if (current(); as c) {
       <div class="dlg-head"><h2>Move {{ c.full_name }} to a job</h2></div>
       <div class="dlg-body">
-        <p class="muted" style="font-size:.88rem">They'll appear in that job's candidates as <b>New</b>, and on your Today list to contact.</p>
+        <p class="muted" style="font-size:var(--fs-body)">They'll appear in that job's candidates as <b>New</b>, and on your Today list to contact.</p>
         <select class="input" [(ngModel)]="moveJob">
           @for (j of openJobs(); track j.id) { <option [value]="j.id">{{ j.title }}{{ isFit(c, j.id) ? ' (fits)' : '' }}</option> }
         </select>

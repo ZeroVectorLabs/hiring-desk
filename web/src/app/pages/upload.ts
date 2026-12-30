@@ -18,7 +18,7 @@ interface Row { file: File; full_name: string; email: string; phone: string; exp
     <div class="dlg-body">
       <label class="drop" style="position:relative">
         <app-icon name="upload" /><b>{{ rows().length ? 'Add more CVs' : 'Choose CV files — pick many at once' }}</b>
-        <span class="faint" style="font-size:.8rem">PDF or Word, up to 10 MB each. Details are read from each CV on this computer.</span>
+        <span class="faint" style="font-size:var(--fs-small)">PDF or Word, up to 10 MB each. Details are read from each CV on this computer.</span>
         <input type="file" multiple accept=".pdf,.doc,.docx" (change)="add($any($event.target).files); $any($event.target).value = ''">
       </label>
 
@@ -28,7 +28,7 @@ interface Row { file: File; full_name: string; email: string; phone: string; exp
           <tbody>@for (r of rows(); track $index; let i = $index) {
             <tr>
               <td><input class="input sm" [(ngModel)]="r.full_name" [name]="'n' + i" required>
-                <div class="faint" style="font-size:.72rem;margin-top:3px">{{ r.file.name }}</div>
+                <div class="faint" style="font-size:var(--fs-small);margin-top:3px">{{ r.file.name }}</div>
                 @if (r.reading) { <span class="chip" style="margin-top:4px">Reading CV…</span> }
                 @else if (r.found.length) { <span class="chip green" style="margin-top:4px" [title]="'Filled from the CV: ' + r.found.join(', ')"><app-icon name="check" />Auto-filled {{ r.found.length }}</span> }
                 @else if (!r.readable) { <span class="chip amber" style="margin-top:4px" title="Scanned image or old .doc file — please type the details">Couldn't read — type details</span> }
@@ -51,7 +51,7 @@ interface Row { file: File; full_name: string; email: string; phone: string; exp
         </div>
         <label class="consent"><input type="checkbox" [(ngModel)]="confirmed" name="ok">
           <span>These people sent us their CV themselves (by email, WhatsApp, in person or through a job site) to be considered for jobs. <b>Don't upload CVs collected any other way.</b> They will be deleted automatically after the retention period unless hired.</span></label>
-        <p class="faint" style="font-size:.8rem">Details are read automatically and can be wrong — please check names, phones and emails before saving.</p>
+        <p class="faint" style="font-size:var(--fs-small)">Details are read automatically and can be wrong — please check names, phones and emails before saving.</p>
         @if (error()) { <div class="chip red" style="white-space:normal;padding:8px 12px;border-radius:10px">{{ error() }}</div> }
       }
     </div>
